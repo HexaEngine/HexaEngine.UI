@@ -104,8 +104,9 @@ namespace TestApp
 
         private void OnDragDelta(object? sender, DragDeltaEventArgs e)
         {
-            dragX += (float)e.HorizontalChange;
-            dragY += (float)e.VerticalChange;
+            dragX = Math.Clamp(dragX + (float)e.HorizontalChange, 0, 200);
+            dragY = Math.Clamp(dragY + (float)e.VerticalChange, 0, 70);
+            ((Thumb)sender!).Margin = new(dragX, dragY, 0, 0);
             dragLabel.Content = $"Moved {dragX:0}, {dragY:0}";
         }
 

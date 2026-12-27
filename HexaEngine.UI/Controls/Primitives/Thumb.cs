@@ -33,6 +33,7 @@
         public void CancelDrag()
         {
             IsDragging = false;
+            ReleaseMouseCapture();
             dragCompletedEventArgs.HorizontalChange = horizontalOffsetNew - horizontalOffset;
             dragCompletedEventArgs.VerticalChange = verticalOffsetNew - verticalOffset;
             dragCompletedEventArgs.Canceled = true;
@@ -47,6 +48,7 @@
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs args)
         {
             IsDragging = true;
+            CaptureMouse();
             dragStartedEventArgs.HorizontalOffset = horizontalOffset;
             dragStartedEventArgs.VerticalOffset = verticalOffset;
             dragStartedEventArgs.Handled = false;
@@ -65,6 +67,7 @@
                 horizontalOffset = horizontalOffsetNew;
                 verticalOffset = verticalOffsetNew;
                 IsDragging = false;
+                ReleaseMouseCapture();
             }
         }
 

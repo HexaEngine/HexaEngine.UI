@@ -208,6 +208,19 @@
 
         public bool IsMouseOver => isMouseOver;
 
+        public void CaptureMouse()
+        {
+            Captured = this;
+        }
+
+        public void ReleaseMouseCapture()
+        {
+            if (Captured == this)
+            {
+                Captured = null;
+            }
+        }
+
         private static void HandleMouseUp(UIElement? sender, MouseButtonEventArgs e)
         {
             if (sender == null)

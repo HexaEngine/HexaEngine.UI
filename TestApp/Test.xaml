@@ -135,7 +135,9 @@ text</TextBox>
 
 		<StackPanel Grid.Column="1" Grid.Row="2" Margin="8">
 			<Label Style="{StaticResource HeaderStyle}">Thumb drag</Label>
-			<Thumb Width="60" Height="60" Background="#FF3A7BD5" DragStarted="OnDragStarted" DragDelta="OnDragDelta" DragCompleted="OnDragCompleted" />
+			<Grid Width="260" Height="130">
+				<Thumb Width="60" Height="60" Background="#FF3A7BD5" DragStarted="OnDragStarted" DragDelta="OnDragDelta" DragCompleted="OnDragCompleted" />
+			</Grid>
 			<Label Name="dragLabel">Drag the square</Label>
 		</StackPanel>
 

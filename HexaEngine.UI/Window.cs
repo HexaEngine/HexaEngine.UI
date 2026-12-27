@@ -1,4 +1,4 @@
-﻿namespace HexaEngine.UI
+namespace HexaEngine.UI
 {
     using Hexa.NET.Mathematics;
     using HexaEngine.Core.Input;
@@ -116,7 +116,7 @@
             Vector2 adjusted = Vector2.Transform(Mouse.Global, inputTransform);
             e.Position = adjusted;
             e.RoutedEvent = MouseUpEvent;
-            GetEnabledTarget(mouseFocused)?.RaiseEvent(e);
+            GetEnabledTarget(Captured as UIElement ?? mouseFocused)?.RaiseEvent(e);
             e.Position = position;
         }
 
@@ -126,7 +126,7 @@
             Vector2 adjusted = Vector2.Transform(Mouse.Global, inputTransform);
             e.Position = adjusted;
             e.RoutedEvent = MouseDownEvent;
-            GetEnabledTarget(mouseFocused)?.RaiseEvent(e);
+            GetEnabledTarget(Captured as UIElement ?? mouseFocused)?.RaiseEvent(e);
             e.Position = position;
         }
 
@@ -136,6 +136,17 @@
             var y = e.Y;
             var position = new Vector2(x, y);
             Vector2 adjusted = Vector2.Transform(position, inputTransform);
+
+            if (Captured is UIElement captured)
+            {
+                e.X = adjusted.X;
+                e.Y = adjusted.Y;
+                e.RoutedEvent = MouseMoveEvent;
+                GetEnabledTarget(captured)?.RaiseEvent(e);
+                e.X = x;
+                e.Y = y;
+                return;
+            }
 
             if (adjusted.X < X || adjusted.Y < Y || adjusted.X > X + Width || adjusted.Y > Y + Height)
             {

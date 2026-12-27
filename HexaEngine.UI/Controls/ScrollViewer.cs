@@ -1,5 +1,6 @@
 ﻿namespace HexaEngine.UI.Controls
 {
+    using HexaEngine.Core.Input;
     using HexaEngine.Core.Input.Events;
     using HexaEngine.Core.Windows.Events;
     using HexaEngine.UI.Graphics;
@@ -171,12 +172,72 @@
 
         protected override void OnMouseWheel(MouseWheelEventArgs args)
         {
-            var offset = Math.Clamp(VerticalOffset - args.Wheel.Y * WheelStep, 0, ScrollableHeight);
+            ScrollTo(VerticalOffset - args.Wheel.Y * WheelStep);
+        }
+
+        protected override void OnMouseDown(MouseButtonEventArgs args)
+        {
+            base.OnMouseDown(args);
+
+            if (args.Button != MouseButton.Left || !IsScrollBarShown)
+            {
+                return;
+            }
+
+            var position = args.Position - BaseOffset.Translation;
+            GetThumb(out var thumbY, out var thumbHeight);
+            if (position.X < ActualWidth - ScrollBarWidth || position.Y < thumbY || position.Y > thumbY + thumbHeight)
+            {
+                return;
+            }
+
+            CaptureMouse();
+        }
+
+        protected override void OnMouseMove(MouseMoveEventArgs args)
+        {
+            base.OnMouseMove(args);
+
+            if (!IsMouseCaptured)
+            {
+                return;
+            }
+
+            GetThumb(out _, out var thumbHeight);
+            var travel = ActualHeight - thumbHeight;
+            if (travel > 0)
+            {
+                ScrollTo(VerticalOffset + args.RelY * ScrollableHeight / travel);
+            }
+        }
+
+        protected override void OnMouseUp(MouseButtonEventArgs args)
+        {
+            base.OnMouseUp(args);
+
+            if (args.Button == MouseButton.Left)
+            {
+                ReleaseMouseCapture();
+            }
+        }
+
+        private void ScrollTo(float value)
+        {
+            var offset = Math.Clamp(value, 0, ScrollableHeight);
             if (offset != VerticalOffset)
             {
                 VerticalOffset = offset;
                 InvalidateArrange();
             }
+        }
+
+        private void GetThumb(out float thumbY, out float thumbHeight)
+        {
+            var trackHeight = ActualHeight;
+            var scrollable = ScrollableHeight;
+
+            thumbHeight = scrollable > 0 ? MathF.Min(MathF.Max(trackHeight * ViewportHeight / ExtentHeight, MinThumbHeight), trackHeight) : trackHeight;
+            thumbY = scrollable > 0 ? (trackHeight - thumbHeight) * VerticalOffset / scrollable : 0;
         }
 
         protected override void OnRender(UICommandList commandList)
@@ -188,12 +249,8 @@
                 return;
             }
 
+            GetThumb(out var thumbY, out var thumbHeight);
             var trackHeight = ActualHeight;
-            var extent = ExtentHeight;
-            var scrollable = ScrollableHeight;
-
-            float thumbHeight = scrollable > 0 ? MathF.Min(MathF.Max(trackHeight * ViewportHeight / extent, MinThumbHeight), trackHeight) : trackHeight;
-            float thumbY = scrollable > 0 ? (trackHeight - thumbHeight) * VerticalOffset / scrollable : 0;
             float x = ActualWidth - ScrollBarWidth;
 
             commandList.FillRect(new Vector2(x, 0), new Vector2(x + ScrollBarWidth, trackHeight), Brushes.LightGray);

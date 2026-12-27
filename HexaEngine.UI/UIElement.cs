@@ -133,6 +133,7 @@
             }
             eventRoutes.Clear();
             state = ElementState.None;
+            ReleaseMouseCapture();
             OnUninitialized();
             UninitializeComponent();
         }
