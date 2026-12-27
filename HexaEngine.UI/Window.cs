@@ -150,6 +150,14 @@ namespace HexaEngine.UI
             e.Position = position;
         }
 
+        internal void CaptureTouch(long fingerId, UIElement element)
+        {
+            if (touchTargets.ContainsKey(fingerId))
+            {
+                touchTargets[fingerId] = element;
+            }
+        }
+
         private void TouchPressed(object? sender, TouchEventArgs e)
         {
             var hit = VisualTreeHelper.HitTest(this, GetTouchPosition(e.X, e.Y));

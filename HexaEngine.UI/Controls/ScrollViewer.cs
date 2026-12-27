@@ -3,6 +3,7 @@
     using HexaEngine.Core.Input;
     using HexaEngine.Core.Input.Events;
     using HexaEngine.Core.Windows.Events;
+    using HexaEngine.UI.Controls.Primitives;
     using HexaEngine.UI.Graphics;
     using System.Diagnostics.CodeAnalysis;
     using System.Numerics;
@@ -97,7 +98,13 @@
         private const float ScrollBarWidth = 12;
         private const float MinThumbHeight = 20;
         private const float WheelStep = 40;
+        private const float PanThreshold = 8;
         private long? thumbFinger;
+        private long? panFinger;
+        private float panDistance;
+        private bool isPanning;
+
+        private bool CanPan => PanningMode is PanningMode.VerticalOnly or PanningMode.VerticalFirst or PanningMode.Both && ScrollableHeight > 0;
 
         private bool IsScrollBarShown => VerticalScrollBarVisibility switch
         {
@@ -228,10 +235,77 @@
         {
             base.OnTouchMove(args);
 
+            var delta = GetTouchPosition(args.Dx, args.Dy);
             if (thumbFinger == args.FingerId)
             {
-                var delta = GetTouchPosition(args.Dx, args.Dy);
                 DragThumb(delta.Y);
+                return;
+            }
+
+            if (CanPan && !IsDragOwnedByChild(args.Source))
+            {
+                Pan(args.FingerId, delta.Y);
+            }
+        }
+
+        private bool IsDragOwnedByChild(object? source)
+        {
+            var current = source as DependencyObject;
+            while (current != null && current != this)
+            {
+                if (current is Thumb || current is TextBoxBase)
+                {
+                    return true;
+                }
+
+                if (current is ScrollViewer viewer && viewer.CanPan)
+                {
+                    return true;
+                }
+
+                current = current.Parent;
+            }
+
+            return false;
+        }
+
+        private void Pan(long fingerId, float delta)
+        {
+            if (panFinger != fingerId)
+            {
+                panFinger = fingerId;
+                panDistance = 0;
+                isPanning = false;
+            }
+
+            if (!isPanning)
+            {
+                panDistance += delta;
+                if (MathF.Abs(panDistance) < PanThreshold)
+                {
+                    return;
+                }
+
+                isPanning = true;
+                delta = panDistance;
+                CaptureTouch(fingerId);
+            }
+
+            ScrollTo(VerticalOffset - delta * PanningRatio);
+        }
+
+        private void CaptureTouch(long fingerId)
+        {
+            var current = Parent;
+            while (current != null)
+            {
+                if (current is Window window)
+                {
+                    window.CaptureTouch(fingerId, this);
+                    return;
+                }
+
+                current = current.Parent;
             }
         }
 
@@ -242,6 +316,11 @@
             if (thumbFinger == args.FingerId)
             {
                 thumbFinger = null;
+            }
+
+            if (panFinger == args.FingerId)
+            {
+                panFinger = null;
             }
         }
 
