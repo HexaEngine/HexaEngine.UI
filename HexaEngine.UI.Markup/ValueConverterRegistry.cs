@@ -118,7 +118,8 @@ namespace HexaEngine.UI.XamlGen
                 {
                     throw new FormatException($"Invalid numeric value: '{value}' for property '{propertyName}' of type '{propertyType.Name}'");
                 }
-                return value;
+                // Style setter values are objects, so the literal needs its type to box correctly.
+                return propertyType == typeof(float) ? value + "f" : propertyType == typeof(double) ? value + "d" : value;
             }
 
             // Handle string

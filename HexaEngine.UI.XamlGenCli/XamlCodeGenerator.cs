@@ -117,6 +117,7 @@ namespace HexaEngine.UI.XamlGen
                 "System",
                 "HexaEngine.UI",
                 "HexaEngine.UI.Controls",
+                "HexaEngine.UI.Controls.Primitives",
                 "HexaEngine.UI.Graphics",
                 "HexaEngine.UI.Graphics.Text",
                 "Hexa.NET.Mathematics");
