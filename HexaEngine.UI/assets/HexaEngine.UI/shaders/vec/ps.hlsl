@@ -34,7 +34,7 @@ struct PSIn
 {
 	float4 position : SV_POSITION;
 	float2 uv : TEXCOORD;
-	uint bufferIndex : COLOR;
+    nointerpolation uint bufferIndex : COLOR;
 };
 
 struct Glyph

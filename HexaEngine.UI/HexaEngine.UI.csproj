@@ -55,7 +55,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<None Include="assets\HexaEngine.UI.assets" CopyToOutputDirectory="Always" Pack="true" PackagePath="contentFiles\any\any\assets" />
 		<None Include="build\HexaEngine.UI.targets" Pack="true" PackagePath="build;buildTransitive" />
 	</ItemGroup>
 
