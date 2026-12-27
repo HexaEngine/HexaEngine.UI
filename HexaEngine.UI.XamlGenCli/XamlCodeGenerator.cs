@@ -191,6 +191,7 @@ namespace HexaEngine.UI.XamlGen
             var reader = XmlReader.Create(stringReader);
 
             Queue<string> eventHandlerQueue = new();
+            string? dataType = null;
 
             ref var currentContext = ref ctx.CurrentElement;
 
@@ -228,6 +229,11 @@ namespace HexaEngine.UI.XamlGen
                         }
 
                         XamlTypeName typeName = new(elementName);
+                        if (currentContext.IsRoot)
+                        {
+                            dataType = reader.GetAttribute("DataType", "http://schemas.microsoft.com/winfx/2006/xaml");
+                        }
+
                         string nameValue = reader.GetAttribute("Name");
                         string variableName = null;
 
@@ -377,6 +383,12 @@ namespace HexaEngine.UI.XamlGen
                                         ?? throw new InvalidOperationException($"Type '{typeName}' could not be resolved.");
                                     if (typeInfo.TryGetProperty(propertyName, out var propInfo))
                                     {
+                                        if (IsBinding(propertyValue))
+                                        {
+                                            writer.WriteLine(CreateBinding(propertyValue, propertyName, propInfo, variableName, dataType));
+                                            continue;
+                                        }
+
                                         Type propertyType = propertyName == "Value" && setterValueType != null
                                             ? setterValueType
                                             : propInfo.PropertyType;
@@ -547,6 +559,91 @@ namespace HexaEngine.UI.XamlGen
 
             string lookupVariable = resourceLookupVariable ?? "this";
             return $"({GetTypeReference(propertyType)}){lookupVariable}.FindResource({QuoteString(key.ToString())})!";
+        }
+
+        private static bool IsBinding(string value)
+        {
+            var expression = value.AsSpan().Trim();
+            return expression.StartsWith("{Binding ", StringComparison.Ordinal) && expression[^1] == '}';
+        }
+
+        private static string CreateBinding(string value, string targetName, in XamlPropertyInfo target, string variableName, string? dataType)
+        {
+            if (string.IsNullOrEmpty(dataType))
+            {
+                throw new InvalidOperationException("{Binding} requires x:DataType on the root element.");
+            }
+
+            string? path = null;
+            string mode = "OneWay";
+            foreach (string part in value.Trim()["{Binding ".Length..^1].Split(',', StringSplitOptions.TrimEntries))
+            {
+                int equals = part.IndexOf('=');
+                string name = equals < 0 ? "Path" : part[..equals].TrimEnd();
+                string argument = equals < 0 ? part : part[(equals + 1)..].TrimStart();
+                switch (name)
+                {
+                    case "Path":
+                        path = argument;
+                        break;
+
+                    case "Mode" when argument is "OneWay" or "OneTime" or "TwoWay" or "OneWayToSource":
+                        mode = argument;
+                        break;
+
+                    default:
+                        throw new NotSupportedException($"Binding argument '{part}' is not supported.");
+                }
+            }
+
+            string[] names = path?.Split('.') ?? [""];
+            foreach (string name in names)
+            {
+                if (!IsIdentifier(name))
+                {
+                    throw new NotSupportedException($"Binding path in '{value}' must be property names separated by dots.");
+                }
+            }
+
+            string access = string.Join("!.", names);
+
+            string call = $"global::HexaEngine.UI.BindingOperations.Bind({variableName}, {QuoteString(path!)}, static (global::{dataType} s) => s.{access}, static (t, v) => t.{targetName} = v!, global::HexaEngine.UI.BindingMode.{mode}";
+            if (mode is "TwoWay" or "OneWayToSource")
+            {
+                var field = target.Field
+                    ?? throw new NotSupportedException($"'{targetName}' is not a dependency property and only supports one-way bindings.");
+                call += $", {GetTypeReference(field.DeclaringType!)}.{field.Name}, static t => t.{targetName}, static (s, v) => s.{access} = v!";
+            }
+
+            if (names.Length > 1)
+            {
+                string[] steps = new string[names.Length - 1];
+                for (int i = 0; i < steps.Length; i++)
+                {
+                    steps[i] = $"static s => s.{string.Join("!.", names, 0, i + 1)}";
+                }
+                call += $", steps: [{string.Join(", ", steps)}]";
+            }
+
+            return call + ");";
+        }
+
+        private static bool IsIdentifier(string name)
+        {
+            if (name.Length == 0 || char.IsDigit(name[0]))
+            {
+                return false;
+            }
+
+            foreach (var c in name)
+            {
+                if (!char.IsLetterOrDigit(c) && c != '_')
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static string GetTypeReference(Type type)

@@ -17,7 +17,7 @@ namespace TestApp
 
         private void OnEchoClick(object? sender, RoutedEventArgs e)
         {
-            string? text = echoInput.Text;
+            var text = echoInput.Text;
             echoLabel.Content = string.IsNullOrEmpty(text) ? "Type something first" : text;
         }
 
@@ -40,6 +40,23 @@ namespace TestApp
         private void OnPressClick(object? sender, RoutedEventArgs e) => clickModeLabel.Content = "Pressed";
 
         private void OnHoverClick(object? sender, RoutedEventArgs e) => clickModeLabel.Content = "Hovered";
+
+        private void OnBumpClick(object? sender, RoutedEventArgs e)
+        {
+            if (DataContext is DemoViewModel viewModel)
+            {
+                viewModel.Ticks++;
+                viewModel.Name = $"Name {viewModel.Ticks}";
+            }
+        }
+
+        private void OnNewProfileClick(object? sender, RoutedEventArgs e)
+        {
+            if (DataContext is DemoViewModel viewModel)
+            {
+                viewModel.Profile = new();
+            }
+        }
 
         private void OnScrolledClick(object? sender, RoutedEventArgs e) => scrolledLabel.Content = "Clicked while scrolled";
 

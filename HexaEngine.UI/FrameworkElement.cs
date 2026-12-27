@@ -26,9 +26,20 @@
             private set => SetValue(ActualHeightProperty, value);
         }
 
-        public static readonly DependencyProperty<object> DataContextProperty = DependencyProperty.Register<FrameworkElement, object>(nameof(DataContext), false, new FrameworkMetadata(null));
+        public static readonly DependencyProperty<object> DataContextProperty = DependencyProperty.Register<FrameworkElement, object>(nameof(DataContext), false, new FrameworkMetadata(null, OnDataContextChanged));
 
         public object? DataContext { get => GetValue(DataContextProperty); set => SetValue(DataContextProperty, value); }
+
+        private static void OnDataContextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            BindingExpression.RefreshSubtree((FrameworkElement)d);
+        }
+
+        internal override void Uninitialize()
+        {
+            BindingExpression.DetachSubtree(this);
+            base.Uninitialize();
+        }
 
         public static readonly DependencyProperty<Style> StyleProperty = DependencyProperty.Register<FrameworkElement, Style>(nameof(Style), false, new FrameworkMetadata(null, FrameworkPropertyMetadataOptions.AffectsParentMeasure));
 
@@ -111,6 +122,15 @@
 
             ApplyStyle(style);
             base.OnInitialized();
+
+            var bindings = GetValue(BindingExpression.BindingsProperty);
+            if (bindings != null)
+            {
+                for (int i = 0; i < bindings.Count; i++)
+                {
+                    bindings[i].Refresh();
+                }
+            }
         }
 
         private void ApplyStyle(Style? style)

@@ -60,7 +60,7 @@
 
         private void MakeUI()
         {
-            window = new Test();
+            window = new Test { DataContext = new DemoViewModel() };
             window.Show();
             window.OnInvalidateVisual += OnInvalidateVisual;
             window.InvalidateMeasure();

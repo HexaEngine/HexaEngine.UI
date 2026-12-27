@@ -160,6 +160,18 @@
             OnPropertyChanged(e);
             metadata.PropertyChangedCallback?.Invoke(this, e);
 
+            if (properties.TryGetValue(BindingExpression.BindingsProperty, out object? bindings))
+            {
+                var list = (List<BindingExpression>)bindings!;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i].TargetProperty == dp)
+                    {
+                        list[i].UpdateSource();
+                    }
+                }
+            }
+
             if (metadata is FrameworkMetadata frameworkMetadata && this is UIElement element)
             {
                 if (frameworkMetadata.AffectsMeasure)

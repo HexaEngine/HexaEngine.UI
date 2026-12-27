@@ -118,7 +118,6 @@
                 innerSize.X -= ScrollBarWidth;
             }
 
-            // Stretched content would take the unlimited height as its own.
             float height = element.VerticalAlignment == VerticalAlignment.Stretch ? innerSize.Y : float.MaxValue;
             element.Measure(new(innerSize.X, height));
 
@@ -138,16 +137,31 @@
                 return base.ArrangeOverwrite(size);
             }
 
-            float viewport = size.Y;
+            var viewport = size.Y;
             float extent = VerticalScrollBarVisibility == ScrollBarVisibility.Disabled ? viewport : element.DesiredSize.Y;
-            float scrollable = MathF.Max(extent - viewport, 0);
-            float offset = Math.Clamp(VerticalOffset, 0, scrollable);
+            var scrollable = MathF.Max(extent - viewport, 0);
+            var offset = Math.Clamp(VerticalOffset, 0, scrollable);
 
-            // Setting a property boxes the value, so only write changes.
-            if (ViewportHeight != viewport) ViewportHeight = viewport;
-            if (ExtentHeight != extent) ExtentHeight = extent;
-            if (ScrollableHeight != scrollable) ScrollableHeight = scrollable;
-            if (VerticalOffset != offset) VerticalOffset = offset;
+            if (ViewportHeight != viewport)
+            {
+                ViewportHeight = viewport;
+            }
+
+            if (ExtentHeight != extent)
+            {
+                ExtentHeight = extent;
+            }
+
+            if (ScrollableHeight != scrollable)
+            {
+                ScrollableHeight = scrollable;
+            }
+
+            if (VerticalOffset != offset)
+            {
+                VerticalOffset = offset;
+            }
+
 
             float width = IsScrollBarShown ? MathF.Max(size.X - ScrollBarWidth, 0) : size.X;
             element.Arrange(new(BaseOffset.Translation - new Vector2(0, offset), new Vector2(width, MathF.Max(extent, viewport))));
@@ -157,7 +171,7 @@
 
         protected override void OnMouseWheel(MouseWheelEventArgs args)
         {
-            float offset = Math.Clamp(VerticalOffset - args.Wheel.Y * WheelStep, 0, ScrollableHeight);
+            var offset = Math.Clamp(VerticalOffset - args.Wheel.Y * WheelStep, 0, ScrollableHeight);
             if (offset != VerticalOffset)
             {
                 VerticalOffset = offset;
@@ -174,9 +188,9 @@
                 return;
             }
 
-            float trackHeight = ActualHeight;
-            float extent = ExtentHeight;
-            float scrollable = ScrollableHeight;
+            var trackHeight = ActualHeight;
+            var extent = ExtentHeight;
+            var scrollable = ScrollableHeight;
 
             float thumbHeight = scrollable > 0 ? MathF.Min(MathF.Max(trackHeight * ViewportHeight / extent, MinThumbHeight), trackHeight) : trackHeight;
             float thumbY = scrollable > 0 ? (trackHeight - thumbHeight) * VerticalOffset / scrollable : 0;
