@@ -182,6 +182,10 @@
 
         protected virtual Brush? CurrentBackground => Background;
 
+        protected internal override bool ClipsContent => true;
+
+        private protected bool HasVisibleBox => IsVisibleBrush(CurrentBackground) || (BorderThickness.Size != Vector2.Zero && IsVisibleBrush(Border));
+
         public override sealed void Render(UICommandList commandList)
         {
             if (Visibility != Visibility.Visible)
@@ -190,6 +194,12 @@
             }
 
             commandList.PushClipRect(VisualClip);
+            if (!commandList.IsClipVisible)
+            {
+                commandList.PopClipRect();
+                return;
+            }
+
             var before = commandList.Transform;
 
             var padding = Padding;

@@ -337,6 +337,11 @@
 
         public void DrawText(UICommandList commandList, Brush? brush)
         {
+            if (!commandList.IsClipVisible)
+            {
+                return;
+            }
+
             for (int i = 0; i < preRecordedList.CmdBuffer.Count; i++)
             {
                 UIDrawCommand cmd = preRecordedList.CmdBuffer[i];

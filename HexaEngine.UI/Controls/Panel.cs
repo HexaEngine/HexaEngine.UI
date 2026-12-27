@@ -20,6 +20,10 @@
 
         public Brush? Background { get => GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
 
+        protected internal override bool PaintsContent => IsVisibleBrush(Background);
+
+        protected internal override bool ClipsContent => true;
+
         public override void Initialize()
         {
             base.Initialize();
@@ -46,6 +50,12 @@
             }
 
             commandList.PushClipRect(new(BoundingBox));
+            if (!commandList.IsClipVisible)
+            {
+                commandList.PopClipRect();
+                return;
+            }
+
             var before = commandList.Transform;
 
             if (Background != null)

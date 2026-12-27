@@ -70,6 +70,19 @@
 
         public string? ContentString => contentString;
 
+        protected internal override bool PaintsContent
+        {
+            get
+            {
+                if (content is not UIElement && !string.IsNullOrEmpty(contentString))
+                {
+                    return true;
+                }
+
+                return HasVisibleBox;
+            }
+        }
+
         protected override Vector2 MeasureOverride(Vector2 availableSize)
         {
             var borderSize = BorderThickness.Size;

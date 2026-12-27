@@ -282,6 +282,14 @@
 
         public int ZIndex { get => zIndex; set => zIndex = value; }
 
+        // When set, only draws touching the region are kept.
+        internal DirtyRegion? CullRegion { get; set; }
+
+        /// <summary>
+        /// Whether anything drawn inside the current clip rect can end up on screen, elements can skip their work when not.
+        /// </summary>
+        public bool IsClipVisible => CullRegion == null || clipRectStack.Count == 0 || CullRegion.Intersects(clipRect);
+
         public void PushClipRect(ClipRectangle clipRect)
         {
             if (clipRectStack.Count > 0)
@@ -389,6 +397,24 @@
                 *v = ve;
             }
 
+            if (CullRegion != null)
+            {
+                ClipRectangle area = new(min, max - min);
+                if (clipRectStack.Count > 0)
+                {
+                    area = DirtyRegion.Intersect(area, clipRect);
+                }
+
+                if (!CullRegion.Intersects(area))
+                {
+                    vertices.Resize((int)vertexCountOffset);
+                    indices.Resize((int)indexCountOffset);
+                    vertexCountSinceLast = 0;
+                    indexCountSinceLast = 0;
+                    return;
+                }
+            }
+
             RectangleF bounds = new(min.X, min.Y, max.X, max.Y);
 
             UIDrawCommand cmd = new(vertexCountSinceLast, indexCountSinceLast, vertexCountOffset, indexCountOffset, zIndex: zIndex, clipRect, bounds, commandType, brush, textureId0, textureId1);
@@ -402,6 +428,11 @@
 
         public void ExecuteCommandList(UICommandList commandList)
         {
+            if (!IsClipVisible)
+            {
+                return;
+            }
+
             for (int i = 0; i < commandList.commands.Count; i++)
             {
                 var cmd = commandList.commands[i];
@@ -453,7 +484,7 @@
             for (int i = 1; i < commands.Count; i++)
             {
                 var cmd = commands[i];
-                if (cmd.Type == lastCmd.Type && cmd.TextureId0 == lastCmd.TextureId0 && cmd.TextureId1 == lastCmd.TextureId1 && cmd.Brush == lastCmd.Brush && cmd.ZIndex == lastCmd.ZIndex)
+                if (cmd.Type == lastCmd.Type && cmd.TextureId0 == lastCmd.TextureId0 && cmd.TextureId1 == lastCmd.TextureId1 && cmd.Brush == lastCmd.Brush && cmd.ZIndex == lastCmd.ZIndex && cmd.ClipRect == lastCmd.ClipRect)
                 {
                     if (lastCmd.VertexOffset + lastCmd.VertexCount == cmd.VertexOffset)
                     {

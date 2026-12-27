@@ -92,6 +92,7 @@
                 return;
             }
 
+            FindFirstObject<Window>()?.MarkElement(this);
             ResolveObject<Window>()?.InvalidateArrange();
         }
 
@@ -102,6 +103,7 @@
                 return;
             }
 
+            FindFirstObject<Window>()?.MarkElement(this);
             ResolveObject<Window>()?.InvalidateMeasure();
         }
 
@@ -112,7 +114,9 @@
                 return;
             }
 
-            ResolveObject<Window>()?.InvalidateVisual();
+            Window? window = ResolveObject<Window>();
+            window?.MarkSubtree(this);
+            window?.RequestRedraw();
         }
 
         public void Measure(Vector2 availableSize)

@@ -1,5 +1,6 @@
 ﻿namespace HexaEngine.UI.Controls
 {
+    using Hexa.NET.Mathematics;
     using HexaEngine.UI.Graphics;
     using System.Diagnostics.CodeAnalysis;
     using System.Numerics;
@@ -20,6 +21,22 @@
         public static readonly DependencyProperty<StretchDirection> StretchDirectionProperty = DependencyProperty.Register<Image, StretchDirection>(nameof(StretchDirection), false, new PropertyMetadata(StretchDirection.Both));
 
         public StretchDirection StretchDirection { get => GetValue(StretchDirectionProperty); set => SetValue(StretchDirectionProperty, value); }
+
+        // UniformFill draws past the arranged size.
+        protected internal override RectangleF PaintBounds
+        {
+            get
+            {
+                RectangleF bounds = base.PaintBounds;
+                if (Stretch != Stretch.UniformFill || ImageSource == null || ImageSource.Width == 0 || ImageSource.Height == 0)
+                {
+                    return bounds;
+                }
+
+                float ratio = Math.Max(ActualWidth / ImageSource.Width, ActualHeight / ImageSource.Height);
+                return new RectangleF(new Vector2(bounds.Left, bounds.Top), new Vector2(ImageSource.Width, ImageSource.Height) * ratio);
+            }
+        }
 
         protected override void OnRender(UICommandList commandList)
         {

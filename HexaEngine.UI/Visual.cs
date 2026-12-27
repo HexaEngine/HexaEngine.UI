@@ -47,6 +47,7 @@
 
         public void RemoveVisualChild(Visual visual)
         {
+            FindFirstObject<Window>()?.ReleaseSubtree(visual);
             visual.Parent = null;
             visual.VisualParent = null;
             VisualChildren.Remove(visual);

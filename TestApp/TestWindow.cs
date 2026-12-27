@@ -21,7 +21,7 @@
     {
         private ThreadDispatcher renderDispatcher;
         private UIRenderer uirenderer;
-        private UICommandList commandList;
+        private UIRetainedRenderer retainedRenderer;
         private Texture2D compositionTexture;
 
         private Window window;
@@ -45,7 +45,7 @@
             swapChain.TargetFPS = 165;
 
             uirenderer = new();
-            commandList = new();
+            retainedRenderer = new(uirenderer);
 
             compositionTexture = new(swapChain.Backbuffer.Description.Format, Width, Height, 1, 1, CpuAccessFlags.None, GpuAccessFlags.RW);
 
@@ -134,21 +134,7 @@
 
             if (invalidate)
             {
-                commandList.BeginDraw();
-
-                window.Render(commandList);
-
-                commandList.Transform = Matrix3x2.Identity;
-
-                commandList.EndDraw();
-
                 invalidate = false;
-
-                // Clear render target view.
-                context.ClearRenderTargetView(compositionTexture.RTV, default);
-
-                // Set the render target to swap chain backbuffer.
-                context.SetRenderTarget(compositionTexture.RTV, null);
 
                 float L = 0;
                 float R = Width / dpiScale;
@@ -162,12 +148,14 @@
                      (R + L) / (L - R), (T + B) / (B - T), 0.5f, 1.0f
                      );
 
-                uirenderer?.RenderDrawData(context, swapChain.Viewport, mvp, commandList);
+                // The composition texture keeps the last frame, only the changed parts are drawn into it.
+                if (retainedRenderer.Render(context, window, compositionTexture.RTV, Width, Height, mvp))
+                {
+                    context.CopyResource(swapChain.Backbuffer, compositionTexture);
 
-                context.CopyResource(swapChain.Backbuffer, compositionTexture);
-
-                // Present and swap buffers.
-                swapChain.Present();
+                    // Present and swap buffers.
+                    swapChain.Present();
+                }
             }
 
             swapChain.Wait();
@@ -184,6 +172,7 @@
                 window.Width = args.NewWidth / dpiScale;
                 window.Height = args.NewHeight / dpiScale;
                 compositionTexture.Resize(swapChain.Backbuffer.Description.Format, args.NewWidth, args.NewHeight, 1, 1, CpuAccessFlags.None, GpuAccessFlags.RW);
+                retainedRenderer.Invalidate();
                 window.InvalidateMeasure();
             }
 
@@ -193,6 +182,7 @@
 
         protected override void DisposeCore()
         {
+            retainedRenderer.Dispose();
             uirenderer.Release();
             compositionTexture?.Dispose();
         }

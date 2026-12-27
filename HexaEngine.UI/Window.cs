@@ -9,7 +9,7 @@ namespace HexaEngine.UI
     using HexaEngine.UI.Controls;
     using System.Numerics;
 
-    public class Window : ContentControl, IChildContainer, IDisposable
+    public partial class Window : ContentControl, IChildContainer, IDisposable
     {
         private UIElement? mouseFocused;
         private bool disposedValue;
@@ -342,7 +342,7 @@ namespace HexaEngine.UI
             }
 
             Arrange(new(X, Y, Width, Height));
-            InvalidateVisual();
+            RequestRedraw();
         }
 
         internal void FlushDeferredLayout()
@@ -358,8 +358,19 @@ namespace HexaEngine.UI
             }
         }
 
+        /// <summary>
+        /// Draws the whole window again.
+        /// </summary>
         public override void InvalidateVisual()
         {
+            repaintAll = true;
+            RequestRedraw();
+        }
+
+        // Asks the host for a frame, only what was marked or moved until then is drawn again.
+        internal void RequestRedraw()
+        {
+            boundsChanged = true;
             OnInvalidateVisual?.Invoke(this, EventArgs.Empty);
         }
 

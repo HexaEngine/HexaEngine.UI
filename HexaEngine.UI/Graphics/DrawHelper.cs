@@ -83,6 +83,11 @@ namespace HexaEngine.UI.Graphics
 
         public static unsafe void FillRect(this UICommandList list, float top, float bottom, float left, float right, Brush brush, uint tint = uint.MaxValue)
         {
+            if (!list.IsClipVisible)
+            {
+                return;
+            }
+
             Vector2 p0 = new(left, bottom); // bottom left corner
             Vector2 p1 = new(left, top); // top left corner
             Vector2 p2 = new(right, top); // top right corner

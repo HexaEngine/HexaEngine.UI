@@ -189,6 +189,13 @@
             OnPropertyChanged(e);
             metadata.PropertyChangedCallback?.Invoke(this, e);
 
+            // Not every property asks for a redraw, but the next one has to show the new value.
+            // Size changes are picked up from the bounds.
+            if (this is UIElement changed && dp != FrameworkElement.ActualWidthProperty && dp != FrameworkElement.ActualHeightProperty)
+            {
+                changed.FindFirstObject<Window>()?.MarkElement(changed);
+            }
+
             if (properties.TryGetValue(BindingExpression.BindingsProperty, out object? bindings))
             {
                 var list = (List<BindingExpression>)bindings!;

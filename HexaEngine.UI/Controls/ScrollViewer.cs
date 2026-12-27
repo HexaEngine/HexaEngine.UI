@@ -369,6 +369,8 @@
             }
         }
 
+        protected internal override bool PaintsContent => IsScrollBarShown || base.PaintsContent;
+
         protected override void OnRender(UICommandList commandList)
         {
             base.OnRender(commandList);

@@ -4,6 +4,7 @@
     using HexaEngine.Core;
     using HexaEngine.Core.Graphics;
     using HexaEngine.Core.Graphics.Buffers;
+    using HexaEngine.UI;
     using HexaEngine.UI.Graphics;
     using HexaEngine.UI.Graphics.Text;
     using System;
@@ -22,6 +23,12 @@
         private ConstantBuffer<Matrix4x4> constantBuffer = null!;
         private ConstantBuffer<CBBrush> colorBuffer = null!;
         private ISamplerState fontSampler = null!;
+        private IGraphicsPipelineState clearPso = null!;
+        private IBuffer clearVertexBuffer = null!;
+        private IBuffer clearIndexBuffer = null!;
+        private ConstantBuffer<Matrix4x4> clearMatrixBuffer = null!;
+        private bool clearDataWritten;
+        private readonly Dictionary<nint, IShaderResourceView> textureViews = [];
 
         public static TextFactory TextFactory { get; } = new();
 
@@ -160,6 +167,94 @@
 
             bezierPso.Bindings.SetCBV("matrixBuffer", constantBuffer);
             bezierPso.Bindings.SetCBV("CBSolidColorBrush", colorBuffer);
+
+            // Replaces pixels instead of blending, to erase areas before they are drawn again.
+            var clearTarget = blendDesc.RenderTarget[0];
+            clearTarget.IsBlendEnabled = false;
+            var clearBlendDesc = new BlendDescription
+            {
+                AlphaToCoverageEnable = false
+            };
+            clearBlendDesc.RenderTarget[0] = clearTarget;
+            stateDesc.Blend = clearBlendDesc;
+            stateDesc.InputElements = inputElements;
+
+            clearPso = device.CreateGraphicsPipelineState(new GraphicsPipelineDesc()
+            {
+                VertexShader = "HexaEngine.UI:shaders/prim/vs.hlsl",
+                PixelShader = "HexaEngine.UI:shaders/prim/ps.hlsl"
+            }, stateDesc);
+
+            clearMatrixBuffer = new(CpuAccessFlags.Write);
+            clearPso.Bindings.SetCBV("matrixBuffer", clearMatrixBuffer);
+            clearPso.Bindings.SetSampler("fontSampler", fontSampler);
+            clearPso.Bindings.SetCBV("CBSolidColorBrush", colorBuffer);
+
+            BufferDescription vertexDesc = new()
+            {
+                Usage = Usage.Dynamic,
+                ByteWidth = 3 * sizeof(UIVertex),
+                BindFlags = BindFlags.VertexBuffer,
+                CPUAccessFlags = CpuAccessFlags.Write
+            };
+            clearVertexBuffer = device.CreateBuffer(vertexDesc);
+
+            BufferDescription indexDesc = new()
+            {
+                Usage = Usage.Dynamic,
+                ByteWidth = 3 * sizeof(uint),
+                BindFlags = BindFlags.IndexBuffer,
+                CPUAccessFlags = CpuAccessFlags.Write
+            };
+            clearIndexBuffer = device.CreateBuffer(indexDesc);
+        }
+
+        private void WriteClearData(IGraphicsContext ctx)
+        {
+            // One triangle covering the whole viewport, with a transparent vertex color.
+            var vertices = ctx.Map(clearVertexBuffer, 0, MapMode.WriteDiscard, MapFlags.None);
+            var vertex = (UIVertex*)vertices.PData;
+            vertex[0] = new(new(-1, -1), default, 0);
+            vertex[1] = new(new(-1, 3), default, 0);
+            vertex[2] = new(new(3, -1), default, 0);
+            ctx.Unmap(clearVertexBuffer, 0);
+
+            var indices = ctx.Map(clearIndexBuffer, 0, MapMode.WriteDiscard, MapFlags.None);
+            var index = (uint*)indices.PData;
+            index[0] = 0;
+            index[1] = 1;
+            index[2] = 2;
+            ctx.Unmap(clearIndexBuffer, 0);
+
+            var matrix = ctx.Map(clearMatrixBuffer, 0, MapMode.WriteDiscard, MapFlags.None);
+            *(Matrix4x4*)matrix.PData = Matrix4x4.Identity;
+            ctx.Unmap(clearMatrixBuffer, 0);
+
+            clearDataWritten = true;
+        }
+
+        // Makes the areas of the bound render target transparent.
+        internal void ClearAreas(IGraphicsContext ctx, Viewport viewport, DirtyRegion areas)
+        {
+            if (!clearDataWritten)
+            {
+                WriteClearData(ctx);
+            }
+
+            ctx.SetViewport(viewport);
+            ctx.SetVertexBuffer(0, clearVertexBuffer, (uint)sizeof(UIVertex), 0);
+            ctx.SetIndexBuffer(clearIndexBuffer, Format.R32UInt, 0);
+            colorBuffer.Update(ctx, new(Vector4.One, default, 0));
+            ctx.SetGraphicsPipelineState(clearPso);
+
+            for (int i = 0; i < areas.Count; i++)
+            {
+                ClipRectangle area = areas[i];
+                ctx.SetScissorRect(area.Left, area.Top, area.Right, area.Bottom);
+                ctx.DrawIndexedInstanced(3, 1, 0, 0, 0);
+            }
+
+            ctx.SetGraphicsPipelineState(null);
         }
 
         private void SetupRenderState(Viewport viewport, IGraphicsContext ctx)
@@ -174,6 +269,17 @@
         }
 
         public void RenderDrawData(IGraphicsContext ctx, Viewport viewport, Matrix4x4 transform, UICommandList cmdList)
+        {
+            Draw(ctx, viewport, transform, cmdList, null);
+        }
+
+        // Like RenderDrawData, but limited to the areas, which are in pixels.
+        internal void DrawAreas(IGraphicsContext ctx, Viewport viewport, Matrix4x4 transform, UICommandList cmdList, DirtyRegion areas)
+        {
+            Draw(ctx, viewport, transform, cmdList, areas);
+        }
+
+        private void Draw(IGraphicsContext ctx, Viewport viewport, Matrix4x4 transform, UICommandList cmdList, DirtyRegion? areas)
         {
             // Avoid rendering when minimized
             if (viewport.Width <= 0 || viewport.Height <= 0)
@@ -244,9 +350,6 @@
             var scaleY = -transform.M22 * viewport.Height * 0.5f;
             var boundsScale = new Vector4(scaleX, scaleY, scaleX, scaleY);
 
-            uint global_idx_offset = 0;
-            int global_vtx_offset = 0;
-
             for (int i = 0; i < cmdList.CmdBuffer.Count; i++)
             {
                 var cmd = cmdList.CmdBuffer[i];
@@ -277,13 +380,13 @@
                         break;
 
                     case UICommandType.DrawTexture:
-                        texPso.Bindings.SetSRV("fontTex", new SRVWrapper(cmd.TextureId0));
+                        texPso.Bindings.SetSRV("fontTex", GetTextureView(cmd.TextureId0));
                         ctx.SetGraphicsPipelineState(texPso);
                         break;
 
                     case UICommandType.DrawTextVector:
-                        bezierPso.Bindings.SetSRV("glyphs", new SRVWrapper(cmd.TextureId0));
-                        bezierPso.Bindings.SetSRV("curves", new SRVWrapper(cmd.TextureId1));
+                        bezierPso.Bindings.SetSRV("glyphs", GetTextureView(cmd.TextureId0));
+                        bezierPso.Bindings.SetSRV("curves", GetTextureView(cmd.TextureId1));
                         ctx.SetGraphicsPipelineState(bezierPso);
                         break;
                 }
@@ -292,11 +395,25 @@
                 var top = (int)(clip.Top * scaleY);
                 var right = (int)MathF.Ceiling(clip.Right * scaleX);
                 var bottom = (int)MathF.Ceiling(clip.Bottom * scaleY);
-                ctx.SetScissorRect(left, top, right, bottom);
-                ctx.DrawIndexedInstanced(cmd.IndexCount, 1, global_idx_offset, global_vtx_offset, 0);
+                if (areas == null)
+                {
+                    ctx.SetScissorRect(left, top, right, bottom);
+                    ctx.DrawIndexedInstanced(cmd.IndexCount, 1, cmd.IndexOffset, (int)cmd.VertexOffset, 0);
+                    continue;
+                }
 
-                global_idx_offset += cmd.IndexCount;
-                global_vtx_offset += (int)cmd.VertexCount;
+                ClipRectangle scissor = new(left, top, right, bottom);
+                for (int j = 0; j < areas.Count; j++)
+                {
+                    ClipRectangle part = DirtyRegion.Intersect(scissor, areas[j]);
+                    if (DirtyRegion.IsEmpty(part))
+                    {
+                        continue;
+                    }
+
+                    ctx.SetScissorRect(part.Left, part.Top, part.Right, part.Bottom);
+                    ctx.DrawIndexedInstanced(cmd.IndexCount, 1, cmd.IndexOffset, (int)cmd.VertexOffset, 0);
+                }
             }
 
             ctx.SetGraphicsPipelineState(null);
@@ -304,6 +421,18 @@
             ctx.SetVertexBuffer(0, null, 0, 0);
             ctx.SetIndexBuffer(null, default, 0);
             ctx.SetScissorRect(default, default, default, default);
+        }
+
+        // The wrapper is boxed once per texture instead of once per draw.
+        private IShaderResourceView GetTextureView(nint pointer)
+        {
+            if (!textureViews.TryGetValue(pointer, out IShaderResourceView? view))
+            {
+                view = new SRVWrapper(pointer);
+                textureViews.Add(pointer, view);
+            }
+
+            return view;
         }
 
         private struct SRVWrapper : IShaderResourceView
@@ -338,6 +467,10 @@
             vertexBuffer?.Dispose();
             constantBuffer.Dispose();
             colorBuffer?.Dispose();
+            clearPso.Dispose();
+            clearVertexBuffer.Dispose();
+            clearIndexBuffer.Dispose();
+            clearMatrixBuffer.Dispose();
         }
     }
 }
