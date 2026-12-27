@@ -54,6 +54,18 @@
         {
         }
 
+        public override void Initialize()
+        {
+            base.Initialize();
+            Child?.Initialize();
+        }
+
+        internal override void Uninitialize()
+        {
+            Child?.Uninitialize();
+            base.Uninitialize();
+        }
+
         protected override Vector2 MeasureOverride(Vector2 availableSize)
         {
             if (Child != null)
@@ -78,6 +90,7 @@
 
             if (oldChild != null)
             {
+                oldChild.Uninitialize();
                 oldChild.Parent = null;
                 //decorator.LogicalChildren.Clear();
                 decorator.VisualChildren.Remove(oldChild);
@@ -88,6 +101,11 @@
                 (newChild).Parent = (decorator);
                 decorator.VisualChildren.Add(newChild);
                 //decorator.LogicalChildren.Add(newChild);
+
+                if (decorator.IsInitialized)
+                {
+                    newChild.Initialize();
+                }
             }
         }
     }

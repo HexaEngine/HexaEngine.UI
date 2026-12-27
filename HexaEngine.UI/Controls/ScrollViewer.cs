@@ -21,27 +21,27 @@
 
         public Visibility ComputedVerticalScrollBarVisibility { get => GetValue(ComputedVerticalScrollBarVisibilityProperty); private set => SetValue(ComputedVerticalScrollBarVisibilityProperty, value); }
 
-        public static readonly DependencyProperty<float> ContentHorizontalOffsetProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ContentHorizontalOffset), false, new PropertyMetadata(0));
+        public static readonly DependencyProperty<float> ContentHorizontalOffsetProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ContentHorizontalOffset), false, new PropertyMetadata(0f));
 
         public float ContentHorizontalOffset { get => GetValue(ContentHorizontalOffsetProperty); private set => SetValue(ContentHorizontalOffsetProperty, value); }
 
-        public static readonly DependencyProperty<float> ContentVerticalOffsetProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ContentVerticalOffset), false, new PropertyMetadata(0));
+        public static readonly DependencyProperty<float> ContentVerticalOffsetProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ContentVerticalOffset), false, new PropertyMetadata(0f));
 
         public float ContentVerticalOffset { get => GetValue(ContentVerticalOffsetProperty); private set => SetValue(ContentVerticalOffsetProperty, value); }
 
-        public static readonly DependencyProperty<float> ExtentHeightProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ExtentHeight), false, new PropertyMetadata(0));
+        public static readonly DependencyProperty<float> ExtentHeightProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ExtentHeight), false, new PropertyMetadata(0f));
 
         public float ExtentHeight { get => GetValue(ExtentHeightProperty); private set => SetValue(ExtentHeightProperty, value); }
 
-        public static readonly DependencyProperty<float> ExtentWidthProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ExtentWidth), false, new PropertyMetadata(0));
+        public static readonly DependencyProperty<float> ExtentWidthProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ExtentWidth), false, new PropertyMetadata(0f));
 
         public float ExtentWidth { get => GetValue(ExtentWidthProperty); private set => SetValue(ExtentWidthProperty, value); }
 
-        public static readonly DependencyProperty<float> HorizontalOffsetProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(HorizontalOffset), false, new PropertyMetadata(0));
+        public static readonly DependencyProperty<float> HorizontalOffsetProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(HorizontalOffset), false, new PropertyMetadata(0f));
 
         public float HorizontalOffset { get => GetValue(HorizontalOffsetProperty); private set => SetValue(HorizontalOffsetProperty, value); }
 
-        public static readonly DependencyProperty<float> VerticalOffsetProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(VerticalOffset), false, new PropertyMetadata(0));
+        public static readonly DependencyProperty<float> VerticalOffsetProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(VerticalOffset), false, new PropertyMetadata(0f));
 
         public float VerticalOffset { get => GetValue(VerticalOffsetProperty); private set => SetValue(VerticalOffsetProperty, value); }
 
@@ -61,7 +61,7 @@
 
         public bool IsSmoothScrollingEnabled { get => GetValue(IsSmoothScrollingEnabledProperty); set => SetValue(IsSmoothScrollingEnabledProperty, value); }
 
-        public static readonly DependencyProperty<float> PanningDecelerationProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(PanningDeceleration), false, new PropertyMetadata(1));
+        public static readonly DependencyProperty<float> PanningDecelerationProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(PanningDeceleration), false, new PropertyMetadata(1f));
 
         public float PanningDeceleration { get => GetValue(PanningDecelerationProperty); set => SetValue(PanningDecelerationProperty, value); }
 
@@ -69,23 +69,23 @@
 
         public PanningMode PanningMode { get => GetValue(PanningModeProperty); set => SetValue(PanningModeProperty, value); }
 
-        public static readonly DependencyProperty<float> PanningRatioProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(PanningRatio), false, new PropertyMetadata(1));
+        public static readonly DependencyProperty<float> PanningRatioProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(PanningRatio), false, new PropertyMetadata(1f));
 
         public float PanningRatio { get => GetValue(PanningRatioProperty); set => SetValue(PanningRatioProperty, value); }
 
-        public static readonly DependencyProperty<float> ScrollableHeightProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ScrollableHeight), false, new PropertyMetadata(0));
+        public static readonly DependencyProperty<float> ScrollableHeightProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ScrollableHeight), false, new PropertyMetadata(0f));
 
         public float ScrollableHeight { get => GetValue(ScrollableHeightProperty); private set => SetValue(ScrollableHeightProperty, value); }
 
-        public static readonly DependencyProperty<float> ScrollableWidthProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ScrollableWidth), false, new PropertyMetadata(0));
+        public static readonly DependencyProperty<float> ScrollableWidthProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ScrollableWidth), false, new PropertyMetadata(0f));
 
         public float ScrollableWidth { get => GetValue(ScrollableWidthProperty); private set => SetValue(ScrollableWidthProperty, value); }
 
-        public static readonly DependencyProperty<float> ViewportHeightProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ViewportHeight), false, new PropertyMetadata(0));
+        public static readonly DependencyProperty<float> ViewportHeightProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ViewportHeight), false, new PropertyMetadata(0f));
 
         public float ViewportHeight { get => GetValue(ViewportHeightProperty); private set => SetValue(ViewportHeightProperty, value); }
 
-        public static readonly DependencyProperty<float> ViewportWidthProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ViewportWidth), false, new PropertyMetadata(0));
+        public static readonly DependencyProperty<float> ViewportWidthProperty = DependencyProperty.Register<ScrollViewer, float>(nameof(ViewportWidth), false, new PropertyMetadata(0f));
 
         public float ViewportWidth { get => GetValue(ViewportWidthProperty); private set => SetValue(ViewportWidthProperty, value); }
 

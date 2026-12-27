@@ -8,13 +8,21 @@
     public partial class UIElement : Visual
     {
         private readonly List<EventRoute> eventRoutes = [];
-        private bool isInitialized;
+        private ElementState state;
+
+        [Flags]
+        private enum ElementState : byte
+        {
+            None = 0,
+            RoutesCreated = 1,
+            Initialized = 2,
+        }
 
         public event EventHandler<EventArgs>? Initialized;
 
         public event EventHandler<EventArgs>? Uninitialized;
 
-        public bool IsInitialized => isInitialized;
+        public bool IsInitialized => (state & ElementState.Initialized) != 0;
 
         public static readonly DependencyProperty<Visibility> VisibilityProperty = DependencyProperty.Register<UIElement, Visibility>(nameof(Visibility), false, new FrameworkMetadata(Visibility.Visible) { AffectsMeasure = true, AffectsArrange = true, AffectsRender = true });
 
@@ -54,21 +62,36 @@
 
         public virtual void Initialize()
         {
-            if (isInitialized)
+            if (IsInitialized)
+            {
+                return;
+            }
+
+            CreateRoutes();
+            for (int i = 0; i < eventRoutes.Count; i++)
+            {
+                BuildRoute(eventRoutes[i]);
+            }
+
+            state |= ElementState.Initialized;
+            OnInitialized();
+            InitializeComponent();
+        }
+
+        // Creates the routes for this element only, ancestors are added by Initialize.
+        private void CreateRoutes()
+        {
+            if ((state & ElementState.RoutesCreated) != 0)
             {
                 return;
             }
 
             foreach (var even in EventManager.GetRoutedEventsForOwnerIterator(DependencyObjectType))
             {
-                var route = even.CreateEventRoute(this);
-                BuildRoute(route);
-                eventRoutes.Add(route);
+                eventRoutes.Add(even.CreateEventRoute(this));
             }
 
-            isInitialized = true;
-            OnInitialized();
-            InitializeComponent();
+            state |= ElementState.RoutesCreated;
         }
 
         private void BuildRoute(EventRoute route)
@@ -100,7 +123,7 @@
 
         internal virtual void Uninitialize()
         {
-            if (!isInitialized)
+            if (!IsInitialized)
             {
                 return;
             }
@@ -109,7 +132,7 @@
                 route.Clear();
             }
             eventRoutes.Clear();
-            isInitialized = false;
+            state = ElementState.None;
             OnUninitialized();
             UninitializeComponent();
         }
@@ -124,6 +147,8 @@
 
         public void AddHandler<T>(RoutedEvent<T> routedEvent, RoutedEventHandler<T> value) where T : RoutedEventArgs
         {
+            CreateRoutes();
+
             for (int i = 0; i < eventRoutes.Count; i++)
             {
                 var route = eventRoutes[i];
@@ -148,7 +173,7 @@
 
         public void RaiseEvent(RoutedEventArgs args)
         {
-            if (args.RoutedEvent == null)
+            if (args.RoutedEvent == null || !IsInitialized)
             {
                 return;
             }
@@ -167,7 +192,7 @@
 
         public void RouteEvent(RoutedEventArgs args, object? stop)
         {
-            if (args.RoutedEvent == null)
+            if (args.RoutedEvent == null || !IsInitialized)
             {
                 return;
             }

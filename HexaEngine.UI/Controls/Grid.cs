@@ -237,7 +237,7 @@
             }
 
             // second pass, auto size grid columns and rows, subtract from available space.
-            int columnStarCount = 0;
+            float columnStarTotal = 0;
             for (int i = 0; i < ColumnDefinitions.Count; i++)
             {
                 float actualWidth = 0;
@@ -245,7 +245,7 @@
                 var unit = column.Width.GridUnitType;
                 if (unit == GridUnitType.Star)
                 {
-                    columnStarCount++;
+                    columnStarTotal += column.Width.Value;
                     continue;
                 }
                 if (unit == GridUnitType.Pixel)
@@ -271,7 +271,7 @@
                 column.ActualWidth = actualWidth;
             }
 
-            int rowStarCount = 0;
+            float rowStarTotal = 0;
             for (int i = 0; i < RowDefinitions.Count; i++)
             {
                 float actualHeight = 0;
@@ -279,7 +279,7 @@
                 var unit = row.Height.GridUnitType;
                 if (unit == GridUnitType.Star)
                 {
-                    rowStarCount++;
+                    rowStarTotal += row.Height.Value;
                     continue;
                 }
                 if (unit == GridUnitType.Pixel)
@@ -305,6 +305,9 @@
             }
 
             // third pass, star grid columns and rows, use remaining space.
+            float invColumnStarTotal = columnStarTotal > 0 ? 1 / columnStarTotal : 0;
+            float invRowStarTotal = rowStarTotal > 0 ? 1 / rowStarTotal : 0;
+
             foreach (var column in ColumnDefinitions)
             {
                 if (column.Width.GridUnitType != GridUnitType.Star)
@@ -312,7 +315,7 @@
                     continue;
                 }
 
-                column.ActualWidth = column.NormalizeWidth(availableSize.X / (column.Width.Value * columnStarCount));
+                column.ActualWidth = column.NormalizeWidth(availableSize.X * column.Width.Value * invColumnStarTotal);
             }
 
             foreach (var row in RowDefinitions)
@@ -322,7 +325,7 @@
                     continue;
                 }
 
-                row.ActualHeight = row.NormalizeHeight(availableSize.Y / (row.Height.Value * rowStarCount));
+                row.ActualHeight = row.NormalizeHeight(availableSize.Y * row.Height.Value * invRowStarTotal);
             }
 
             // update sizes of children.
