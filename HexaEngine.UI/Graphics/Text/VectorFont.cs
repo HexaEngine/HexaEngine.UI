@@ -33,8 +33,13 @@
         private uint kerningMode;
         private float dilation = 0.1f;
 
+        // Must match BandCount in shaders/vec/ps.hlsl.
+        private const int BandCount = 8;
+        private const float BandOverlap = 1.0f / 1024.0f;
+
         private UnsafeList<BufferGlyph> bufferGlyphs = [];
         private UnsafeList<BufferCurve> bufferCurves = [];
+        private UnsafeList<BufferCurve> glyphCurves = [];
 
         public VectorFont(IGraphicsDevice device, FTLibrary library, string path, float fontSize = 1.0f, bool hinting = false)
         {
@@ -164,31 +169,32 @@
 
             bufferGlyphs.Release();
             bufferCurves.Release();
+            glyphCurves.Release();
         }
 
         private void BuildGlyph(uint charcode, uint glyphIndex)
         {
-            BufferGlyph bufferGlyph;
-            bufferGlyph.Index = (int)bufferCurves.Size;
+            glyphCurves.Clear();
 
             short start = 0;
             for (int i = 0; i < face->Glyph->Outline.NContours; i++)
             {
                 // Note: The end indices in face->glyph->outline.contours are inclusive.
-                ConvertContour(ref bufferCurves, &face->Glyph->Outline, start, (short)face->Glyph->Outline.Contours[i], emSize);
+                ConvertContour(ref glyphCurves, &face->Glyph->Outline, start, (short)face->Glyph->Outline.Contours[i], emSize);
                 start = (short)(face->Glyph->Outline.Contours[i] + 1);
             }
 
-            bufferGlyph.Count = (int)(bufferCurves.Size - bufferGlyph.Index);
-
             int bufferIndex = bufferGlyphs.Size;
-            bufferGlyphs.Add(bufferGlyph);
+            if (glyphCurves.Size > 0)
+            {
+                AddBands();
+            }
 
             VectorFontGlyph glyph = new()
             {
                 Index = glyphIndex,
                 BufferIndex = (uint)bufferIndex,
-                CurveCount = bufferGlyph.Count,
+                CurveCount = glyphCurves.Size,
                 Width = face->Glyph->Metrics.Width,
                 Height = face->Glyph->Metrics.Height,
                 BearingX = face->Glyph->Metrics.HoriBearingX,
@@ -211,6 +217,71 @@
                 VerticalAdvance = face->Glyph->Metrics.VertAdvance,
             };
             glyphMetrics.Add(charcode, metrics);
+        }
+
+        // Layout per glyph: [min], [scale], BandCount horizontal bands, BandCount vertical bands.
+        // Each band owns a copy of the curves crossing it, sorted so the shader can stop early.
+        private void AddBands()
+        {
+            Span<BufferCurve> curves = new(glyphCurves.Data, glyphCurves.Size);
+
+            Vector2 min = new(float.MaxValue);
+            Vector2 max = new(float.MinValue);
+            foreach (ref readonly BufferCurve curve in curves)
+            {
+                min = Vector2.Min(min, Min(curve));
+                max = Vector2.Max(max, Max(curve));
+            }
+
+            Vector2 size = Vector2.Max(max - min, new Vector2(BandOverlap));
+            Vector2 scale = new Vector2(BandCount) / size;
+
+            bufferGlyphs.Add(new(BitConverter.SingleToInt32Bits(min.X), BitConverter.SingleToInt32Bits(min.Y)));
+            bufferGlyphs.Add(new(BitConverter.SingleToInt32Bits(scale.X), BitConverter.SingleToInt32Bits(scale.Y)));
+
+            curves.Sort(static (a, b) => Max(b).X.CompareTo(Max(a).X));
+            for (int band = 0; band < BandCount; band++)
+            {
+                float low = min.Y + band / scale.Y - BandOverlap;
+                float high = min.Y + (band + 1) / scale.Y + BandOverlap;
+                int first = bufferCurves.Size;
+                foreach (ref readonly BufferCurve curve in curves)
+                {
+                    if (Max(curve).Y >= low && Min(curve).Y <= high)
+                    {
+                        bufferCurves.Add(curve);
+                    }
+                }
+                bufferGlyphs.Add(new(first, bufferCurves.Size - first));
+            }
+
+            curves.Sort(static (a, b) => Max(b).Y.CompareTo(Max(a).Y));
+            for (int band = 0; band < BandCount; band++)
+            {
+                float low = min.X + band / scale.X - BandOverlap;
+                float high = min.X + (band + 1) / scale.X + BandOverlap;
+                int first = bufferCurves.Size;
+                foreach (ref readonly BufferCurve curve in curves)
+                {
+                    if (Max(curve).X >= low && Min(curve).X <= high)
+                    {
+                        bufferCurves.Add(curve);
+                    }
+                }
+                bufferGlyphs.Add(new(first, bufferCurves.Size - first));
+            }
+        }
+
+        private static Vector2 Min(in BufferCurve curve)
+        {
+            Vector2 min = Vector2.Min(curve.V0, curve.V1);
+            return Vector2.Min(min, curve.V2);
+        }
+
+        private static Vector2 Max(in BufferCurve curve)
+        {
+            Vector2 max = Vector2.Max(curve.V0, curve.V1);
+            return Vector2.Max(max, curve.V2);
         }
 
         // This function takes a single contour (defined by firstIndex and
@@ -319,7 +390,7 @@
             for (short index = firstIndex; index != lastIndex + dIndex; index += dIndex)
             {
                 Vector2D current = Convert(outline->Points[index], emSize);
-                char currentTag = (char)outline->Tags[index];
+                char currentTag = (char)(outline->Tags[index] & 3);
                 if (currentTag == FreeType.FT_CURVE_TAG_CUBIC)
                 {
                     // No-op, wait for more points.
@@ -470,7 +541,7 @@
                 // Do not emit quad for empty glyphs (whitespace).
                 if (glyph.CurveCount > 0)
                 {
-                    uint d = (uint)(emSize * dilation);
+                    float d = emSize * MathF.Min(dilation, 1.0f / fontSize);
 
                     float u0 = (glyph.BearingX - d) / emSize;
                     float v0 = (glyph.BearingY - glyph.Height - d) / emSize;
@@ -569,7 +640,7 @@
                 // Do not emit quad for empty glyphs (whitespace).
                 if (glyph.CurveCount > 0)
                 {
-                    uint d = (uint)(emSize * dilation);
+                    float d = emSize * MathF.Min(dilation, 1.0f / fontSize);
 
                     float u0 = (glyph.BearingX - d) / emSize;
                     float v0 = (glyph.BearingY - glyph.Height - d) / emSize;
