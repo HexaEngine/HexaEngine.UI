@@ -284,6 +284,15 @@
 
         public void PushClipRect(ClipRectangle clipRect)
         {
+            if (clipRectStack.Count > 0)
+            {
+                var parent = this.clipRect;
+                clipRect.Left = Math.Max(clipRect.Left, parent.Left);
+                clipRect.Top = Math.Max(clipRect.Top, parent.Top);
+                clipRect.Right = Math.Max(Math.Min(clipRect.Right, parent.Right), clipRect.Left);
+                clipRect.Bottom = Math.Max(Math.Min(clipRect.Bottom, parent.Bottom), clipRect.Top);
+            }
+
             clipRectStack.Push(this.clipRect);
             this.clipRect = clipRect;
         }

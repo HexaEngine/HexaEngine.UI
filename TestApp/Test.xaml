@@ -10,9 +10,23 @@
 		<Style TargetType="Label" x:Key="TestStyle">
 			<Setter Property="Foreground" Value="#FF00FFFF" />
 		</Style>
+		<Style TargetType="Label" x:Key="HeaderStyle" BasedOn="{StaticResource TestStyle}">
+			<Setter Property="FontSize" Value="20" />
+		</Style>
+		<Style TargetType="Button">
+			<Setter Property="Foreground" Value="#FFFFFFFF" />
+			<Setter Property="Background" Value="#FF444444" />
+			<Setter Property="HighlightBrush" Value="#FF666666" />
+		</Style>
+		<Style TargetType="TextBox">
+			<Setter Property="Foreground" Value="#FFFFFFFF" />
+			<Setter Property="Background" Value="#FF1E1E1E" />
+			<Setter Property="CaretBrush" Value="#FFFFFFFF" />
+		</Style>
 	</Window.Resources>
 	<Grid>
 		<Grid.ColumnDefinitions>
+			<ColumnDefinition />
 			<ColumnDefinition />
 			<ColumnDefinition />
 			<ColumnDefinition />
@@ -22,14 +36,136 @@
 			<RowDefinition />
 			<RowDefinition />
 		</Grid.RowDefinitions>
-		<StackPanel Grid.Column="1" Grid.Row="1" HorizontalAlignment="Center">
-			<Label Margin="0,0,0,0" FontSize="20">StackItem 1</Label>
-			<Label Style="{StaticResource TestStyle}" Margin="0" FontFamilyName="Cascadia Mono">StackItem 2</Label>
-			<Label Margin="0,0,0,0" Foreground="#FFFFFF"  FontFamilyName="Cascadia Mono">StackItem 3</Label>
-			<TextBox MinWidth="100" MinHeight="40" WordWrapping="Wrap" />
-			<Button Click="OnButtonClick">Test</Button>
+
+		<StackPanel Grid.Column="0" Grid.Row="0" Margin="8">
+			<Label Style="{StaticResource HeaderStyle}">Multiline and wrapping</Label>
+			<TextBox Width="260" WordWrapping="WrapWord" AcceptsReturn="true">one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty</TextBox>
 		</StackPanel>
 
-		<TextBox Width="120" WordWrapping="WrapWord" AcceptsReturn="true" FontFamilyName="Cascadia Mono">one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty</TextBox>
+		<StackPanel Grid.Column="1" Grid.Row="0" Margin="8">
+			<Label Style="{StaticResource HeaderStyle}">Text input</Label>
+			<TextBox Name="echoInput" MinWidth="240" MinHeight="24" />
+			<Button Click="OnEchoClick">Show text</Button>
+			<Button Click="OnFillClick">Set text from code</Button>
+			<Label Name="echoLabel">Nothing yet</Label>
+			<Label>Read only:</Label>
+			<TextBox IsReadOnly="true" MinWidth="240" MinHeight="24">cannot be edited</TextBox>
+		</StackPanel>
+
+		<StackPanel Grid.Column="2" Grid.Row="0" Margin="8">
+			<Label Style="{StaticResource HeaderStyle}">Counter</Label>
+			<Label Name="counterLabel">0</Label>
+			<StackPanel Direction="Horizontal">
+				<Button Click="OnDecrementClick" MinWidth="40">-</Button>
+				<Button Click="OnIncrementClick" MinWidth="40">+</Button>
+				<Button Click="OnResetClick">Reset</Button>
+			</StackPanel>
+		</StackPanel>
+
+		<StackPanel Grid.Column="3" Grid.Row="0" Margin="8">
+			<Label Style="{StaticResource HeaderStyle}">Click modes</Label>
+			<Button ClickMode="Release" Click="OnReleaseClick">Release</Button>
+			<Button ClickMode="Press" Click="OnPressClick">Press</Button>
+			<Button ClickMode="Hover" Click="OnHoverClick">Hover</Button>
+			<Label Name="clickModeLabel">No click yet</Label>
+		</StackPanel>
+
+		<StackPanel Grid.Column="0" Grid.Row="1" Margin="8">
+			<Label Style="{StaticResource HeaderStyle}">Styles</Label>
+			<Label>Implicit style</Label>
+			<Label Style="{StaticResource TestStyle}">Keyed style</Label>
+			<Label Foreground="#FFFFFF00">Local value wins</Label>
+		</StackPanel>
+
+		<Grid Grid.Column="1" Grid.Row="1" Margin="8">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="80" />
+				<ColumnDefinition Width="*" />
+				<ColumnDefinition Width="2*" />
+			</Grid.ColumnDefinitions>
+			<Grid.RowDefinitions>
+				<RowDefinition Height="Auto" />
+				<RowDefinition Height="*" />
+				<RowDefinition Height="2*" />
+			</Grid.RowDefinitions>
+			<Label Grid.ColumnSpan="3">Grid: 80, *, 2* and spans</Label>
+			<Button Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2">80</Button>
+			<Button Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2">1*</Button>
+			<Button Grid.Row="1" Grid.Column="2" Grid.RowSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2">2* span</Button>
+			<Button Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center">Centered</Button>
+		</Grid>
+
+		<StackPanel Grid.Column="2" Grid.Row="1" Margin="8">
+			<Label Style="{StaticResource HeaderStyle}">Enabled and visibility</Label>
+			<Button Name="targetButton" Click="OnTargetClick">Click me</Button>
+			<Button Click="OnToggleEnabledClick">Toggle enabled</Button>
+			<Button Click="OnCycleVisibilityClick">Cycle visibility</Button>
+			<Label Name="visibilityLabel">Visible</Label>
+		</StackPanel>
+
+		<StackPanel Grid.Column="3" Grid.Row="1" Margin="8">
+			<Label Style="{StaticResource HeaderStyle}">Children</Label>
+			<StackPanel Direction="Horizontal">
+				<Button Click="OnAddClick">Add</Button>
+				<Button Click="OnInsertClick">Insert first</Button>
+				<Button Click="OnRemoveClick">Remove last</Button>
+				<Button Click="OnClearClick">Clear</Button>
+			</StackPanel>
+			<Button Click="OnDirectionClick">Flip direction</Button>
+			<StackPanel Name="itemsPanel" />
+		</StackPanel>
+
+		<StackPanel Grid.Column="0" Grid.Row="2" Margin="8">
+			<Label Style="{StaticResource HeaderStyle}">Text formatting</Label>
+			<Label FontSize="12">Size 12</Label>
+			<Label FontSize="28">Size 28</Label>
+			<TextBox Width="260" MinHeight="60" AcceptsReturn="true" TextAlignment="Center">centered
+text</TextBox>
+		</StackPanel>
+
+		<StackPanel Grid.Column="1" Grid.Row="2" Margin="8">
+			<Label Style="{StaticResource HeaderStyle}">Thumb drag</Label>
+			<Thumb Width="60" Height="60" Background="#FF3A7BD5" DragStarted="OnDragStarted" DragDelta="OnDragDelta" DragCompleted="OnDragCompleted" />
+			<Label Name="dragLabel">Drag the square</Label>
+		</StackPanel>
+
+		<StackPanel Grid.Column="2" Grid.Row="2" Margin="8">
+			<Label Style="{StaticResource HeaderStyle}">Scroll viewer</Label>
+			<ScrollViewer Width="240" Height="160" VerticalScrollBarVisibility="Auto">
+				<StackPanel>
+					<Label>Scrollable line 1</Label>
+					<Label>Scrollable line 2</Label>
+					<Label>Scrollable line 3</Label>
+					<Label>Scrollable line 4</Label>
+					<Label>Scrollable line 5</Label>
+					<Label>Scrollable line 6</Label>
+					<Label>Scrollable line 7</Label>
+					<Label>Scrollable line 8</Label>
+					<Label>Scrollable line 9</Label>
+					<Label>Scrollable line 10</Label>
+					<Label>Scrollable line 11</Label>
+					<Label>Scrollable line 12</Label>
+					<Label>Scrollable line 13</Label>
+					<Label>Scrollable line 14</Label>
+					<Label>Scrollable line 15</Label>
+					<Label>Scrollable line 16</Label>
+					<Label>Scrollable line 17</Label>
+					<Label>Scrollable line 18</Label>
+					<Label>Scrollable line 19</Label>
+					<Label>Scrollable line 20</Label>
+					<Button Click="OnScrolledClick">Button at the bottom</Button>
+					<Label Name="scrolledLabel">Scroll down and click</Label>
+				</StackPanel>
+			</ScrollViewer>
+		</StackPanel>
+
+		<StackPanel Grid.Column="3" Grid.Row="2" Margin="8">
+			<Label Style="{StaticResource HeaderStyle}">Events and focus</Label>
+			<Button Name="hoverButton" MouseEnter="OnHoverEnter" MouseLeave="OnHoverLeave" GotFocus="OnHoverFocus">Hover or focus me</Button>
+			<Label Name="eventLabel">Waiting</Label>
+			<Label Style="{StaticResource HeaderStyle}">Image</Label>
+			<Button Click="OnLoadImageClick">Load image</Button>
+			<Image Name="sampleImage" Width="96" Height="96" />
+		</StackPanel>
 	</Grid>
 </Window>

@@ -93,65 +93,97 @@
 
         public event RoutedEventHandler<ScrollChangedEventArgs> ScrollChanged { add => AddHandler(ScrollChangedEvent, value); remove => RemoveHandler(ScrollChangedEvent, value); }
 
+        private const float ScrollBarWidth = 12;
+        private const float MinThumbHeight = 20;
+        private const float WheelStep = 40;
+
+        private bool IsScrollBarShown => VerticalScrollBarVisibility switch
+        {
+            ScrollBarVisibility.Visible => true,
+            ScrollBarVisibility.Auto => ScrollableHeight > 0,
+            _ => false,
+        };
+
         protected override Vector2 MeasureOverride(Vector2 availableSize)
         {
-            return base.MeasureOverride(availableSize);
+            if (Content is not UIElement element || VerticalScrollBarVisibility == ScrollBarVisibility.Disabled)
+            {
+                return base.MeasureOverride(availableSize);
+            }
+
+            var borderSize = BorderThickness.Size;
+            var innerSize = availableSize - borderSize;
+            if (VerticalScrollBarVisibility is ScrollBarVisibility.Visible or ScrollBarVisibility.Auto)
+            {
+                innerSize.X -= ScrollBarWidth;
+            }
+
+            // Stretched content would take the unlimited height as its own.
+            float height = element.VerticalAlignment == VerticalAlignment.Stretch ? innerSize.Y : float.MaxValue;
+            element.Measure(new(innerSize.X, height));
+
+            var desired = element.DesiredSize;
+            if (VerticalScrollBarVisibility is ScrollBarVisibility.Visible or ScrollBarVisibility.Auto)
+            {
+                desired.X += ScrollBarWidth;
+            }
+
+            return Vector2.Min(desired + borderSize, availableSize);
         }
 
         protected override Vector2 ArrangeOverwrite(Vector2 size)
         {
-            return base.ArrangeOverwrite(size);
-        }
+            if (Content is not UIElement element)
+            {
+                return base.ArrangeOverwrite(size);
+            }
 
-        private float thumbHeight = 50;
-        private float thumbPosition = 0;
-        private float scrollableHeight = 1000;
-        private float visibleHeight = 200;
+            float viewport = size.Y;
+            float extent = VerticalScrollBarVisibility == ScrollBarVisibility.Disabled ? viewport : element.DesiredSize.Y;
+            float scrollable = MathF.Max(extent - viewport, 0);
+            float offset = Math.Clamp(VerticalOffset, 0, scrollable);
 
-        protected override void OnMouseDown(MouseButtonEventArgs args)
-        {
-            base.OnMouseDown(args);
-        }
+            // Setting a property boxes the value, so only write changes.
+            if (ViewportHeight != viewport) ViewportHeight = viewport;
+            if (ExtentHeight != extent) ExtentHeight = extent;
+            if (ScrollableHeight != scrollable) ScrollableHeight = scrollable;
+            if (VerticalOffset != offset) VerticalOffset = offset;
 
-        protected override void OnMouseUp(MouseButtonEventArgs args)
-        {
-            base.OnMouseUp(args);
-        }
+            float width = IsScrollBarShown ? MathF.Max(size.X - ScrollBarWidth, 0) : size.X;
+            element.Arrange(new(BaseOffset.Translation - new Vector2(0, offset), new Vector2(width, MathF.Max(extent, viewport))));
 
-        protected override void OnMouseMove(MouseMoveEventArgs args)
-        {
-            base.OnMouseMove(args);
+            return size;
         }
 
         protected override void OnMouseWheel(MouseWheelEventArgs args)
         {
-            thumbPosition += args.Wheel.Y * -1;
-        }
-
-        public void IsMouseOverThumb()
-        {
+            float offset = Math.Clamp(VerticalOffset - args.Wheel.Y * WheelStep, 0, ScrollableHeight);
+            if (offset != VerticalOffset)
+            {
+                VerticalOffset = offset;
+                InvalidateArrange();
+            }
         }
 
         protected override void OnRender(UICommandList commandList)
         {
             base.OnRender(commandList);
 
-            float actualWidth = ActualWidth;
-            float actualHeight = ActualHeight;
+            if (!IsScrollBarShown)
+            {
+                return;
+            }
 
-            // Zeichnen der Scrollleiste hier implementieren
-            float scrollbarWidth = 20;
-            float scrollbarHeight = actualHeight;
-            float thumbWidth = scrollbarWidth;
-            float thumbY = thumbPosition;
+            float trackHeight = ActualHeight;
+            float extent = ExtentHeight;
+            float scrollable = ScrollableHeight;
 
-            float posX = actualWidth - scrollbarWidth;
+            float thumbHeight = scrollable > 0 ? MathF.Min(MathF.Max(trackHeight * ViewportHeight / extent, MinThumbHeight), trackHeight) : trackHeight;
+            float thumbY = scrollable > 0 ? (trackHeight - thumbHeight) * VerticalOffset / scrollable : 0;
+            float x = ActualWidth - ScrollBarWidth;
 
-            // Zeichnen der Scrollleisten-Spur
-            commandList.FillRect(new Vector2(posX, 0), new Vector2(posX, 0) + new Vector2(scrollbarWidth, scrollbarHeight), Brushes.LightGray);
-
-            // Zeichnen des Scrollleisten-Daumens
-            commandList.FillRect(new Vector2(posX, thumbY), new Vector2(posX, thumbY) + new Vector2(thumbWidth, thumbHeight), Brushes.DarkGray);
+            commandList.FillRect(new Vector2(x, 0), new Vector2(x + ScrollBarWidth, trackHeight), Brushes.LightGray);
+            commandList.FillRect(new Vector2(x, thumbY), new Vector2(x + ScrollBarWidth, thumbY + thumbHeight), Brushes.DarkGray);
         }
     }
 }
