@@ -1,6 +1,8 @@
 ﻿namespace HexaEngine.UI
 {
-    public abstract class DependencyObject : DispatcherObject, IDependencyElement
+    using HexaEngine.UI.Animation;
+
+    public abstract partial class DependencyObject : DispatcherObject, IDependencyElement
     {
         public string? Name { get; set; }
 
@@ -74,6 +76,11 @@
         {
             PropertyMetadata metadata = dp.GetMetadata(this) ?? throw new ArgumentException($"'{dp.Name}' is not registered with type '{DependencyObjectType}'");
 
+            if (animatedValues != null && animatedValues.TryGetValue(dp, out var animated) && animated.HasValue)
+            {
+                return animated.BoxedValue;
+            }
+
             if (properties.TryGetValue(dp, out var value))
             {
                 return value;
@@ -104,6 +111,11 @@
         {
             PropertyMetadata metadata = dp.GetMetadata(this) ?? throw new ArgumentException($"'{dp.Name}' is not registered with type '{DependencyObjectType}'");
 
+            if (animatedValues != null && animatedValues.TryGetValue(dp, out var animated) && animated.HasValue)
+            {
+                return ((AnimatedValue<TType>)animated).Value;
+            }
+
             if (properties.TryGetValue(dp, out var value))
             {
                 return (TType?)value;
@@ -127,7 +139,23 @@
                 value = (TType?)metadata.CoerceValueCallback(this, value);
             }
 
+            // Storing boxes the value, and layout sets mostly unchanged values every pass.
+            if (IsStored(dp, metadata, value))
+            {
+                return;
+            }
+
             StoreValue(dp, metadata, value);
+        }
+
+        private bool IsStored<TType>(DependencyProperty<TType> dp, PropertyMetadata metadata, TType? value)
+        {
+            if (!properties.TryGetValue(dp, out var current))
+            {
+                current = metadata.DefaultValue;
+            }
+
+            return current is TType typed && EqualityComparer<TType>.Default.Equals(typed, value);
         }
 
         private void StoreValue(DependencyProperty dp, PropertyMetadata metadata, object? value)
@@ -147,7 +175,8 @@
                 properties[dp] = value;
             }
 
-            if (!Equals(oldValue, value))
+            // While animated the effective value does not change.
+            if (!Equals(oldValue, value) && !IsAnimated(dp))
             {
                 NotifyValueChanged(dp, metadata, oldValue, value);
             }
@@ -221,7 +250,7 @@
         {
             styledProperties?.Remove(dp);
             PropertyMetadata metadata = dp.GetMetadata(this) ?? throw new ArgumentException($"'{dp.Name}' is not registered with type '{DependencyObjectType}'");
-            if (properties.Remove(dp, out var oldValue) && !Equals(oldValue, metadata.DefaultValue))
+            if (properties.Remove(dp, out var oldValue) && !Equals(oldValue, metadata.DefaultValue) && !IsAnimated(dp))
             {
                 NotifyValueChanged(dp, metadata, oldValue, metadata.DefaultValue);
             }

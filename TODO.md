@@ -61,9 +61,9 @@ Priority: **P1** broken or misleading now, **P2** missing core feature, **P3** p
 - [ ] `{Binding}` in the code generator (only `StaticResource` is supported)
 
 ### Animation
-- [ ] `Storyboard.Update` throws `NotImplementedException`
-- [ ] `AnimationScheduler.Tick` does nothing
-- [ ] Define `IAnimatable`; add concrete animations and easing
+- [x] `Storyboard.Update` throws `NotImplementedException`
+- [x] `AnimationScheduler.Tick` does nothing
+- [x] Define `IAnimatable`; add concrete animations and easing
 
 ### Controls
 - [ ] `ScrollViewer`: placeholder scrollbar only. Needs content offset, extent and viewport values, thumb dragging, redraw on wheel, `ScrollChanged`

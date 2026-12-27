@@ -1,6 +1,7 @@
 using HexaEngine.Core.Input.Events;
 using HexaEngine.Core.Windows.Events;
 using HexaEngine.UI;
+using HexaEngine.UI.Animation;
 using HexaEngine.UI.Controls;
 using HexaEngine.UI.Controls.Primitives;
 using HexaEngine.UI.Graphics;
@@ -41,6 +42,37 @@ namespace TestApp
             counter = value;
             counterLabel.Content = value.ToString();
         }
+
+        private void OnAnimateClick(object? sender, RoutedEventArgs e)
+        {
+            FloatAnimation grow = new()
+            {
+                From = 100,
+                To = 260,
+                Duration = Duration.FromSeconds(0.8),
+                AutoReverse = true,
+                EasingFunction = EasingFunction.Bounce,
+                FillBehavior = FillBehavior.Stop,
+            };
+            grow.Completed += OnGrowCompleted;
+
+            ThicknessAnimation slide = new()
+            {
+                From = new Thickness(0, 0, 0, 0),
+                To = new Thickness(40, 0, 0, 0),
+                Duration = Duration.FromSeconds(0.8),
+                AutoReverse = true,
+                EasingFunction = EasingFunction.Cubic,
+                EasingMode = EasingMode.InOut,
+                FillBehavior = FillBehavior.Stop,
+            };
+
+            animationLabel.Content = "Running";
+            animateButton.BeginAnimation(UIElement.WidthProperty, grow);
+            animateButton.BeginAnimation(UIElement.MarginProperty, slide);
+        }
+
+        private void OnGrowCompleted(object? sender, EventArgs e) => animationLabel.Content = "Completed";
 
         private void OnReleaseClick(object? sender, RoutedEventArgs e) => clickModeLabel.Content = "Released";
 

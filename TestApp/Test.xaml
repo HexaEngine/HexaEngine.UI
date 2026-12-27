@@ -2,8 +2,12 @@
     xmlns="http://hexaengine.com/ui/v0/xaml"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	x:DataType="TestApp.DemoViewModel"
-	Title="MainWindow" Height="720" Width="1280" Background="#2C2C2CFF">
+	Title="MainWindow" Height="720" Width="1280" Background="#FF2C2C2C">
 	<Window.Resources>
+		<Storyboard x:Key="PulseStoryboard">
+			<FloatAnimation TargetName="pulseButton" TargetProperty="Width" From="100" To="260" Duration="1.2s" AutoReverse="true" RepeatBehavior="Forever" EasingFunction="Sine" EasingMode="InOut" />
+			<ColorAnimation TargetName="pulseButton" TargetProperty="Background" From="#FF3A7BD5" To="#FFD53A7B" Duration="2s" AutoReverse="true" RepeatBehavior="Forever" />
+		</Storyboard>
 		<Style TargetType="Label">
 			<Setter Property="Foreground" Value="#FFFFFF" />
 			<Setter Property="FontFamilyName" Value="Cascadia Mono" />
@@ -85,6 +89,12 @@
 			<Label>Implicit style</Label>
 			<Label Style="{StaticResource TestStyle}">Keyed style</Label>
 			<Label Foreground="#FFFFFF00">Local value wins</Label>
+			<StackPanel LoadedStoryboard="{StaticResource PulseStoryboard}">
+				<Label Style="{StaticResource HeaderStyle}">Animation</Label>
+				<Button Name="pulseButton" Width="100">XAML loop</Button>
+				<Button Name="animateButton" Width="100" Click="OnAnimateClick">From C#</Button>
+				<Label Name="animationLabel">Idle</Label>
+			</StackPanel>
 		</StackPanel>
 
 		<Grid Grid.Column="1" Grid.Row="1" Margin="8">

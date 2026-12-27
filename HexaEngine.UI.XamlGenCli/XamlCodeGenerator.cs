@@ -8,6 +8,7 @@ namespace HexaEngine.UI.XamlGen
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Reflection;
     using System.Text;
     using System.Xml;
     using Hexa.NET.Logging;
@@ -116,6 +117,7 @@ namespace HexaEngine.UI.XamlGen
             CodeWriter writer = new(sb, defaultNamespace,
                 "System",
                 "HexaEngine.UI",
+                "HexaEngine.UI.Animation",
                 "HexaEngine.UI.Controls",
                 "HexaEngine.UI.Controls.Primitives",
                 "HexaEngine.UI.Graphics",
@@ -164,7 +166,7 @@ namespace HexaEngine.UI.XamlGen
                 // Generate InitializeComponent method
                 using (writer.PushBlock($"public override void InitializeComponent()"))
                 {
-                    ParseInner(inputFileContents, writer, rootTypeName);
+                    ParseInner(inputFileContents, writer, rootTypeName, namedElements);
                 }
             }
 
@@ -174,7 +176,7 @@ namespace HexaEngine.UI.XamlGen
             return writer.ToString();
         }
 
-        private void ParseInner(string inputFileContents, CodeWriter writer, string? rootTypeName)
+        private void ParseInner(string inputFileContents, CodeWriter writer, string? rootTypeName, List<NamedElement> namedElements)
         {
             int elementIndex = 0;
             Stack<ElementContext> stack = new();
@@ -346,8 +348,24 @@ namespace HexaEngine.UI.XamlGen
                                 }
                             }
 
+                            bool isAnimation = elementTypeInfo != null && IsAnimationTimeline(elementTypeInfo.Type);
+                            if (isAnimation)
+                            {
+                                string? targetPropertyName = reader.GetAttribute("TargetProperty");
+                                if (!string.IsNullOrEmpty(targetPropertyName))
+                                {
+                                    FieldInfo field = ResolveTargetProperty(targetPropertyName, reader.GetAttribute("TargetName"), namedElements);
+                                    writer.WriteLine($"{variableName}.TargetProperty = {GetTypeReference(field.DeclaringType!)}.{field.Name};");
+                                }
+                            }
+
                             while (reader.MoveToNextAttribute())
                             {
+                                if (isAnimation && reader.Name == "TargetProperty")
+                                {
+                                    continue;
+                                }
+
                                 if (reader.Name == "xmlns" || reader.Prefix.Length != 0 || reader.Name == "Name")
                                 {
                                     continue;
@@ -472,6 +490,54 @@ namespace HexaEngine.UI.XamlGen
             {
                 writer.WriteLine(handlerLine);
             }
+        }
+
+        private static bool IsAnimationTimeline(Type type)
+        {
+            for (Type? current = type; current != null; current = current.BaseType)
+            {
+                if (current.FullName == "HexaEngine.UI.Animation.AnimationTimeline")
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // TargetProperty is "Property" on the element named by TargetName, or "Type.Property".
+        private static FieldInfo ResolveTargetProperty(string targetProperty, string? targetName, List<NamedElement> namedElements)
+        {
+            int separator = targetProperty.IndexOf('.');
+            string? ownerName = null;
+            string propertyName = targetProperty;
+            if (separator >= 0)
+            {
+                ownerName = targetProperty[..separator];
+                propertyName = targetProperty[(separator + 1)..];
+            }
+            else
+            {
+                foreach (NamedElement element in namedElements)
+                {
+                    if (element.Name == targetName)
+                    {
+                        ownerName = element.TypeName;
+                        break;
+                    }
+                }
+            }
+
+            if (ownerName == null)
+            {
+                throw new InvalidOperationException($"TargetProperty '{targetProperty}' needs a TargetName of an element in this file, or the form 'Type.Property'.");
+            }
+
+            TypeInfo ownerType = AssemblyCache.GetType(new XamlTypeName(ownerName))
+                ?? throw new InvalidOperationException($"Type '{ownerName}' could not be resolved.");
+
+            return ownerType.GetProperty(propertyName).Field
+                ?? throw new InvalidOperationException($"TargetProperty '{targetProperty}' is not a dependency property.");
         }
 
         private static void WriteChildValue(CodeWriter writer, in ElementContext parentContext, in ElementContext valueContext)

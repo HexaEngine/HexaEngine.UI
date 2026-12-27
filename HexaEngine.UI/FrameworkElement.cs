@@ -1,6 +1,7 @@
 ﻿namespace HexaEngine.UI
 {
     using Hexa.NET.Mathematics;
+    using HexaEngine.UI.Animation;
     using HexaEngine.UI.Graphics;
     using System.Diagnostics.CodeAnalysis;
     using System.Numerics;
@@ -54,6 +55,17 @@
                     ApplyStyle(value);
                 }
             }
+        }
+
+        /// <summary>
+        /// Gets or sets a storyboard that begins on this element once it is initialized.
+        /// </summary>
+        public Storyboard? LoadedStoryboard { get; set; }
+
+        protected override void OnLoaded()
+        {
+            base.OnLoaded();
+            LoadedStoryboard?.Begin(this);
         }
 
         /// <summary>

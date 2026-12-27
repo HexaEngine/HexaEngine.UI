@@ -5,6 +5,7 @@ namespace HexaEngine.UI
     using HexaEngine.Core.Input;
     using HexaEngine.Core.Input.Events;
     using HexaEngine.Core.Windows.Events;
+    using HexaEngine.UI.Animation;
     using HexaEngine.UI.Controls;
     using System.Numerics;
 
@@ -317,16 +318,44 @@ namespace HexaEngine.UI
             mouseFocused = newElement;
         }
 
+        private bool deferredMeasure;
+
         public override sealed void InvalidateMeasure()
         {
+            if (AnimationScheduler.IsUpdating)
+            {
+                deferredMeasure = true;
+                AnimationScheduler.DeferLayout(this);
+                return;
+            }
+
             Measure(new(Width - X, Height - Y));
             InvalidateArrange();
         }
 
         public override sealed void InvalidateArrange()
         {
+            if (AnimationScheduler.IsUpdating)
+            {
+                AnimationScheduler.DeferLayout(this);
+                return;
+            }
+
             Arrange(new(X, Y, Width, Height));
             InvalidateVisual();
+        }
+
+        internal void FlushDeferredLayout()
+        {
+            if (deferredMeasure)
+            {
+                deferredMeasure = false;
+                InvalidateMeasure();
+            }
+            else
+            {
+                InvalidateArrange();
+            }
         }
 
         public override void InvalidateVisual()

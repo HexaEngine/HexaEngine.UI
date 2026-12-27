@@ -76,6 +76,14 @@
             state |= ElementState.Initialized;
             OnInitialized();
             InitializeComponent();
+            OnLoaded();
+        }
+
+        /// <summary>
+        /// Called at the end of <see cref="Initialize"/>, when the content declared in XAML exists.
+        /// </summary>
+        protected virtual void OnLoaded()
+        {
         }
 
         // Creates the routes for this element only, ancestors are added by Initialize.

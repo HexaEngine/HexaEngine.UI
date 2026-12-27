@@ -10,6 +10,18 @@ namespace HexaEngine.UI.XamlGen
     {
         public bool TryConvert(string value, out string code)
         {
+            if (!TryConvertColor(value, out string color))
+            {
+                code = null;
+                return false;
+            }
+
+            code = $"new SolidColorBrush({color})";
+            return true;
+        }
+
+        internal static bool TryConvertColor(string value, out string code)
+        {
             if (string.IsNullOrEmpty(value) || !value.StartsWith("#"))
             {
                 code = null;
@@ -18,20 +30,21 @@ namespace HexaEngine.UI.XamlGen
 
             string hex = value.Substring(1);
 
+            // XAML puts alpha first, the Color constructor takes RRGGBBAA.
             if (hex.Length == 8) // AARRGGBB
             {
-                code = $"new SolidColorBrush(new Color(0x{hex}))";
+                code = $"new Color(0x{hex[2..]}{hex[..2]})";
                 return true;
             }
             else if (hex.Length == 6) // RRGGBB
             {
-                code = $"new SolidColorBrush(new Color(0xFF{hex}))";
+                code = $"new Color(0x{hex}FF)";
                 return true;
             }
             else if (hex.Length == 3) // RGB shorthand -> RRGGBB
             {
                 char r = hex[0], g = hex[1], b = hex[2];
-                code = $"new SolidColorBrush(new Color(0xFF{r}{r}{g}{g}{b}{b}))";
+                code = $"new Color(0x{r}{r}{g}{g}{b}{b}FF)";
                 return true;
             }
 

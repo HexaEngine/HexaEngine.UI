@@ -20,6 +20,8 @@ namespace HexaEngine.UI.XamlGen
             RegisterTypeConverter<BrushConverter>(AssemblyCache.BrushType);
             RegisterTypeConverter<ThicknessConverter>(AssemblyCache.ThicknessType);
             RegisterTypeConverter<GridLengthConverter>(AssemblyCache.GridLengthType);
+            RegisterTypeConverter(typeof(TimeSpan), new TimeConverter("global::System.TimeSpan.FromSeconds"));
+            RegisterTypeConverter<Vector2Converter, System.Numerics.Vector2>();
         }
 
         public static void RegisterTypeConverter<TConverter, T>()
@@ -89,8 +91,25 @@ namespace HexaEngine.UI.XamlGen
                 return "null";
             }
 
+            // Optional values such as an animation's From and To.
+            propertyType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
+
+            // Matched by name, a lookup in the loaded assemblies would not be trim safe.
+            IValueConverter? named = propertyType.FullName switch
+            {
+                "Hexa.NET.Mathematics.Color" => new ColorConverter(),
+                "HexaEngine.UI.Duration" => new TimeConverter("global::HexaEngine.UI.Duration.FromSeconds"),
+                "HexaEngine.UI.Animation.RepeatBehavior" => new RepeatBehaviorConverter(),
+                _ => null,
+            };
+
+            if (named != null && named.TryConvert(value, out string code))
+            {
+                return code;
+            }
+
             // Try registered converter first
-            if (TryConvert(propertyType, value, out string code))
+            if (TryConvert(propertyType, value, out code))
             {
                 return code;
             }

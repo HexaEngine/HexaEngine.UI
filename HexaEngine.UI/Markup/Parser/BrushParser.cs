@@ -20,7 +20,7 @@
 
                     if (value.Length == 8)
                     {
-                        color = new Color(((byte)(argb >> 24) & 0xff) / (float)0xff, ((byte)(argb >> 16) & 0xff) / (float)0xff, ((byte)(argb >> 8) & 0xff) / (float)0xff, ((byte)argb & 0xff) / (float)0xff);
+                        color = new Color(((byte)(argb >> 16) & 0xff) / (float)0xff, ((byte)(argb >> 8) & 0xff) / (float)0xff, ((byte)argb & 0xff) / (float)0xff, ((byte)(argb >> 24) & 0xff) / (float)0xff);
                     }
                     else if (value.Length == 6)
                     {
@@ -28,7 +28,8 @@
                     }
                     else if (value.Length == 3)
                     {
-                        color = new Color(((byte)(argb >> 16) & 0xff) / (float)0xff, ((byte)(argb >> 8) & 0xff) / (float)0xff, ((byte)argb & 0xff) / (float)0xff, 1);
+                        // Each digit is doubled, 0xF becomes 0xFF.
+                        color = new Color(((argb >> 8) & 0xf) / (float)0xf, ((argb >> 4) & 0xf) / (float)0xf, (argb & 0xf) / (float)0xf, 1);
                     }
                     else
                     {
