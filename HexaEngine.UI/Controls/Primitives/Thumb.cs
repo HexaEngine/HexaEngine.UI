@@ -47,45 +47,80 @@
 
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs args)
         {
-            IsDragging = true;
             CaptureMouse();
+            StartDrag();
+        }
+
+        protected override void OnMouseLeftButtonUp(MouseButtonEventArgs args)
+        {
+            CompleteDrag();
+            ReleaseMouseCapture();
+        }
+
+        protected override void OnTouchDown(TouchEventArgs args)
+        {
+            StartDrag();
+        }
+
+        protected override void OnTouchUp(TouchEventArgs args)
+        {
+            CompleteDrag();
+        }
+
+        private void StartDrag()
+        {
+            IsDragging = true;
             dragStartedEventArgs.HorizontalOffset = horizontalOffset;
             dragStartedEventArgs.VerticalOffset = verticalOffset;
             dragStartedEventArgs.Handled = false;
             RaiseEvent(dragStartedEventArgs);
         }
 
-        protected override void OnMouseLeftButtonUp(MouseButtonEventArgs args)
+        private void CompleteDrag()
         {
-            if (IsDragging)
+            if (!IsDragging)
             {
-                dragCompletedEventArgs.HorizontalChange = horizontalOffsetNew - horizontalOffset;
-                dragCompletedEventArgs.VerticalChange = verticalOffsetNew - verticalOffset;
-                dragCompletedEventArgs.Canceled = false;
-                dragCompletedEventArgs.Handled = false;
-                RaiseEvent(dragCompletedEventArgs);
-                horizontalOffset = horizontalOffsetNew;
-                verticalOffset = verticalOffsetNew;
-                IsDragging = false;
-                ReleaseMouseCapture();
+                return;
             }
+
+            dragCompletedEventArgs.HorizontalChange = horizontalOffsetNew - horizontalOffset;
+            dragCompletedEventArgs.VerticalChange = verticalOffsetNew - verticalOffset;
+            dragCompletedEventArgs.Canceled = false;
+            dragCompletedEventArgs.Handled = false;
+            RaiseEvent(dragCompletedEventArgs);
+            horizontalOffset = horizontalOffsetNew;
+            verticalOffset = verticalOffsetNew;
+            IsDragging = false;
         }
 
         private readonly DragDeltaEventArgs dragDeltaArgs = new(DragDeltaEvent);
 
         protected override void OnMouseMove(MouseMoveEventArgs args)
         {
-            if (IsDragging)
+            Drag(args.RelX, args.RelY);
+        }
+
+        protected override void OnTouchMove(TouchMoveEventArgs args)
+        {
+            var delta = GetTouchPosition(args.Dx, args.Dy);
+            Drag(delta.X, delta.Y);
+        }
+
+        private void Drag(float x, float y)
+        {
+            if (!IsDragging)
             {
-                var horizontalOffsetNext = horizontalOffsetNew + args.RelX;
-                var verticalOffsetNext = verticalOffsetNew + args.RelY;
-                dragDeltaArgs.HorizontalChange = horizontalOffsetNext - horizontalOffsetNew;
-                dragDeltaArgs.VerticalChange = verticalOffsetNext - verticalOffsetNew;
-                dragDeltaArgs.Handled = false;
-                RaiseEvent(dragDeltaArgs);
-                horizontalOffsetNew = horizontalOffsetNext;
-                verticalOffsetNew = verticalOffsetNext;
+                return;
             }
+
+            var horizontalOffsetNext = horizontalOffsetNew + x;
+            var verticalOffsetNext = verticalOffsetNew + y;
+            dragDeltaArgs.HorizontalChange = horizontalOffsetNext - horizontalOffsetNew;
+            dragDeltaArgs.VerticalChange = verticalOffsetNext - verticalOffsetNew;
+            dragDeltaArgs.Handled = false;
+            RaiseEvent(dragDeltaArgs);
+            horizontalOffsetNew = horizontalOffsetNext;
+            verticalOffsetNew = verticalOffsetNext;
         }
     }
 }

@@ -18,7 +18,14 @@ namespace TestApp
         private void OnEchoClick(object? sender, RoutedEventArgs e)
         {
             var text = echoInput.Text;
-            echoLabel.Content = string.IsNullOrEmpty(text) ? "Type something first" : text;
+            if (string.IsNullOrEmpty(text))
+            {
+                echoLabel.Content = "Type something first";
+            }
+            else
+            {
+                echoLabel.Content = text;
+            }
         }
 
         private void OnFillClick(object? sender, RoutedEventArgs e) => echoInput.Text = "set from code";

@@ -97,6 +97,7 @@
         private const float ScrollBarWidth = 12;
         private const float MinThumbHeight = 20;
         private const float WheelStep = 40;
+        private long? thumbFinger;
 
         private bool IsScrollBarShown => VerticalScrollBarVisibility switch
         {
@@ -164,7 +165,12 @@
             }
 
 
-            float width = IsScrollBarShown ? MathF.Max(size.X - ScrollBarWidth, 0) : size.X;
+            var width = size.X;
+            if (IsScrollBarShown)
+            {
+                width = MathF.Max(width - ScrollBarWidth, 0);
+            }
+
             element.Arrange(new(BaseOffset.Translation - new Vector2(0, offset), new Vector2(width, MathF.Max(extent, viewport))));
 
             return size;
@@ -179,35 +185,73 @@
         {
             base.OnMouseDown(args);
 
-            if (args.Button != MouseButton.Left || !IsScrollBarShown)
+            if (args.Button == MouseButton.Left && IsOverThumb(args.Position))
             {
-                return;
+                CaptureMouse();
+            }
+        }
+
+        private bool IsOverThumb(Vector2 point)
+        {
+            if (!IsScrollBarShown)
+            {
+                return false;
             }
 
-            var position = args.Position - BaseOffset.Translation;
+            var position = point - BaseOffset.Translation;
             GetThumb(out var thumbY, out var thumbHeight);
-            if (position.X < ActualWidth - ScrollBarWidth || position.Y < thumbY || position.Y > thumbY + thumbHeight)
-            {
-                return;
-            }
+            return position.X >= ActualWidth - ScrollBarWidth && position.Y >= thumbY && position.Y <= thumbY + thumbHeight;
+        }
 
-            CaptureMouse();
+        private void DragThumb(float delta)
+        {
+            GetThumb(out _, out var thumbHeight);
+            var travel = ActualHeight - thumbHeight;
+            if (travel > 0)
+            {
+                ScrollTo(VerticalOffset + delta * ScrollableHeight / travel);
+            }
+        }
+
+        protected override void OnTouchDown(TouchEventArgs args)
+        {
+            base.OnTouchDown(args);
+
+            var position = GetTouchPosition(args.X, args.Y);
+            if (IsOverThumb(position))
+            {
+                thumbFinger = args.FingerId;
+            }
+        }
+
+        protected override void OnTouchMove(TouchMoveEventArgs args)
+        {
+            base.OnTouchMove(args);
+
+            if (thumbFinger == args.FingerId)
+            {
+                var delta = GetTouchPosition(args.Dx, args.Dy);
+                DragThumb(delta.Y);
+            }
+        }
+
+        protected override void OnTouchUp(TouchEventArgs args)
+        {
+            base.OnTouchUp(args);
+
+            if (thumbFinger == args.FingerId)
+            {
+                thumbFinger = null;
+            }
         }
 
         protected override void OnMouseMove(MouseMoveEventArgs args)
         {
             base.OnMouseMove(args);
 
-            if (!IsMouseCaptured)
+            if (IsMouseCaptured)
             {
-                return;
-            }
-
-            GetThumb(out _, out var thumbHeight);
-            var travel = ActualHeight - thumbHeight;
-            if (travel > 0)
-            {
-                ScrollTo(VerticalOffset + args.RelY * ScrollableHeight / travel);
+                DragThumb(args.RelY);
             }
         }
 
@@ -236,8 +280,14 @@
             var trackHeight = ActualHeight;
             var scrollable = ScrollableHeight;
 
-            thumbHeight = scrollable > 0 ? MathF.Min(MathF.Max(trackHeight * ViewportHeight / ExtentHeight, MinThumbHeight), trackHeight) : trackHeight;
-            thumbY = scrollable > 0 ? (trackHeight - thumbHeight) * VerticalOffset / scrollable : 0;
+            thumbHeight = trackHeight;
+            thumbY = 0;
+            if (scrollable > 0)
+            {
+                var proportional = trackHeight * ViewportHeight / ExtentHeight;
+                thumbHeight = MathF.Min(MathF.Max(proportional, MinThumbHeight), trackHeight);
+                thumbY = (trackHeight - thumbHeight) * VerticalOffset / scrollable;
+            }
         }
 
         protected override void OnRender(UICommandList commandList)

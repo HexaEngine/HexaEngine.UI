@@ -447,17 +447,37 @@
 
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs args)
         {
+            StartSelection(args.Position, args.Clicks);
+        }
+
+        protected override void OnTouchDown(TouchEventArgs args)
+        {
+            StartSelection(GetTouchPosition(args.X, args.Y), 1);
+        }
+
+        protected override void OnTouchMove(TouchMoveEventArgs args)
+        {
+            ExtendSelection(GetTouchPosition(args.X, args.Y));
+        }
+
+        protected override void OnTouchUp(TouchEventArgs args)
+        {
+            hold = false;
+        }
+
+        private void StartSelection(Vector2 point, int clicks)
+        {
             if (textLayout == null)
             {
                 return;
             }
 
-            Vector2 position = PointFromScreen(args.Position) + Padding.Offset + BorderThickness.Offset;
+            Vector2 position = PointFromScreen(point) + Padding.Offset + BorderThickness.Offset;
             cursorPosition = textLayout.HitTest(position);
 
             textSelection.Start = textSelection.End = cursorPosition;
 
-            if (args.Clicks == 2)
+            if (clicks == 2)
             {
                 var text = Text;
                 var textLen = text?.Length ?? 0;
@@ -490,17 +510,19 @@
 
         protected override void OnMouseMove(MouseMoveEventArgs args)
         {
-            if (hold)
-            {
-                if (textLayout == null)
-                {
-                    return;
-                }
+            ExtendSelection(args.Position);
+        }
 
-                Vector2 position = PointFromScreen(args.Position) + Padding.Offset + BorderThickness.Offset;
-                cursorPosition = textSelection.End = textLayout.HitTest(position);
-                InvalidateVisual();
+        private void ExtendSelection(Vector2 point)
+        {
+            if (!hold || textLayout == null)
+            {
+                return;
             }
+
+            Vector2 position = PointFromScreen(point) + Padding.Offset + BorderThickness.Offset;
+            cursorPosition = textSelection.End = textLayout.HitTest(position);
+            InvalidateVisual();
         }
 
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs args)

@@ -1,5 +1,7 @@
 ﻿namespace HexaEngine.UI
 {
+    using System.Numerics;
+    using HexaEngine.Core;
     using HexaEngine.Core.Input;
     using HexaEngine.Core.Input.Events;
     using HexaEngine.Core.Windows.Events;
@@ -28,7 +30,7 @@
             TouchEnterEvent.AddClassHandler<UIElement>((x, args) => x?.OnTouchEnter(args));
             TouchLeaveEvent.AddClassHandler<UIElement>((x, args) => x?.OnTouchLeave(args));
             TouchMoveEvent.AddClassHandler<UIElement>((x, args) => x?.OnTouchMove(args));
-            TouchDownEvent.AddClassHandler<UIElement>((x, args) => x?.OnTouchDown(args));
+            TouchDownEvent.AddClassHandler<UIElement>(HandleTouchDown);
             TouchUpEvent.AddClassHandler<UIElement>((x, args) => x?.OnTouchUp(args));
         }
 
@@ -242,6 +244,22 @@
                     sender.RaiseEvent(e);
                     break;
             }
+        }
+
+        private static void HandleTouchDown(UIElement? sender, TouchEventArgs e)
+        {
+            if (sender == null)
+            {
+                return;
+            }
+
+            sender.Focus();
+            sender.OnTouchDown(e);
+        }
+
+        protected static Vector2 GetTouchPosition(float x, float y)
+        {
+            return new Vector2(x * Application.MainWindow.Width, y * Application.MainWindow.Height);
         }
 
         private static void HandleMouseDown(UIElement? sender, MouseButtonEventArgs e)

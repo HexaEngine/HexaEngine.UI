@@ -28,10 +28,12 @@
             var children = visual.VisualChildren;
             for (int i = 0; i < children.Count; i++)
             {
-                    if (children[i] is not FrameworkElement { DataContext: not null })
+                    if (children[i] is FrameworkElement element && element.DataContext != null)
                 {
-                    RefreshSubtree(children[i]);
+                    continue;
                 }
+
+                RefreshSubtree(children[i]);
             }
         }
 

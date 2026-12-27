@@ -58,7 +58,14 @@
                 {
                     try
                     {
-                        nodes![i - 1] = Node(i - 1) != null ? steps![i - 1](source!) : null;
+                        if (Node(i - 1) != null)
+                        {
+                            nodes![i - 1] = steps![i - 1](source!);
+                        }
+                        else
+                        {
+                            nodes![i - 1] = null;
+                        }
                     }
                     catch (Exception e)
                     {
@@ -100,9 +107,9 @@
             TSource? newSource = null;
             for (DependencyObject? current = target; current != null; current = current.Parent)
             {
-                if (current is FrameworkElement { DataContext: { } context })
+                if (current is FrameworkElement element && element.DataContext != null)
                 {
-                    newSource = context as TSource;
+                    newSource = element.DataContext as TSource;
                     break;
                 }
             }
@@ -169,7 +176,13 @@
             updating = true;
             try
             {
-                setTarget(target, IsResolved ? getSource(source) : default!);
+                TValue value = default!;
+                if (IsResolved)
+                {
+                    value = getSource(source);
+                }
+
+                setTarget(target, value);
             }
             catch (Exception e)
             {

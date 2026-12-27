@@ -54,6 +54,35 @@
             RaiseEvent(new RoutedEventArgs(ClickEvent));
         }
 
+        protected override void OnTouchDown(TouchEventArgs args)
+        {
+            base.OnTouchDown(args);
+            if (clickMode == ClickMode.Release)
+            {
+                return;
+            }
+
+            args.Handled = true;
+            RaiseEvent(new RoutedEventArgs(ClickEvent));
+        }
+
+        protected override void OnTouchUp(TouchEventArgs args)
+        {
+            if (clickMode != ClickMode.Release)
+            {
+                return;
+            }
+
+            var position = GetTouchPosition(args.X, args.Y);
+            if (!BoundingBox.Contains(position))
+            {
+                return;
+            }
+
+            args.Handled = true;
+            RaiseEvent(new RoutedEventArgs(ClickEvent));
+        }
+
         protected override void OnMouseMove(MouseMoveEventArgs args)
         {
             if (clickMode != ClickMode.Hover)

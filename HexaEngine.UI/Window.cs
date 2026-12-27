@@ -1,8 +1,10 @@
 namespace HexaEngine.UI
 {
     using Hexa.NET.Mathematics;
+    using HexaEngine.Core;
     using HexaEngine.Core.Input;
     using HexaEngine.Core.Input.Events;
+    using HexaEngine.Core.Windows.Events;
     using HexaEngine.UI.Controls;
     using System.Numerics;
 
@@ -13,6 +15,9 @@ namespace HexaEngine.UI
         private bool shown;
         private bool hovered;
         private Matrix3x2 inputTransform = Matrix3x2.Identity;
+
+        private const uint TouchMouseId = uint.MaxValue;
+        private readonly Dictionary<long, UIElement> touchTargets = [];
 
         public static readonly DependencyProperty<Color> BackgroundColorProperty = DependencyProperty.Register<Window, Color>(nameof(BackgroundColor), false, new FrameworkMetadata(Colors.White) { AffectsRender = true });
 
@@ -58,6 +63,10 @@ namespace HexaEngine.UI
             Mouse.ButtonUp += MouseButtonUp;
             Mouse.Wheel += MouseWheel;
 
+            TouchDevices.TouchDown += TouchPressed;
+            TouchDevices.TouchUp += TouchReleased;
+            TouchDevices.TouchMotion += TouchMoved;
+
             Keyboard.KeyDown += KeyboardKeyDown;
             Keyboard.KeyUp += KeyboardKeyUp;
             Keyboard.TextInput += KeyboardTextInput;
@@ -77,13 +86,19 @@ namespace HexaEngine.UI
             var target = element;
             for (DependencyObject? current = element; current != null; current = current.Parent)
             {
-                if (current is UIElement { IsEnabled: false })
+                if (current is UIElement parent && !parent.IsEnabled)
                 {
                     target = current.Parent as UIElement;
                 }
             }
 
             return target;
+        }
+
+        private UIElement? GetMouseTarget()
+        {
+            var captured = Captured as UIElement;
+            return GetEnabledTarget(captured ?? mouseFocused);
         }
 
         private static IInputElement? GetKeyboardTarget()
@@ -112,26 +127,71 @@ namespace HexaEngine.UI
 
         private void MouseButtonUp(object? sender, MouseButtonEventArgs e)
         {
-            var position = e.Position;
-            Vector2 adjusted = Vector2.Transform(Mouse.Global, inputTransform);
-            e.Position = adjusted;
-            e.RoutedEvent = MouseUpEvent;
-            GetEnabledTarget(Captured as UIElement ?? mouseFocused)?.RaiseEvent(e);
-            e.Position = position;
+            if (e.MouseId != TouchMouseId)
+            {
+                RaiseMouseButton(e, MouseUpEvent);
+            }
         }
 
         private void MouseButtonDown(object? sender, MouseButtonEventArgs e)
         {
-            var position = Mouse.Global;
-            Vector2 adjusted = Vector2.Transform(Mouse.Global, inputTransform);
-            e.Position = adjusted;
-            e.RoutedEvent = MouseDownEvent;
-            GetEnabledTarget(Captured as UIElement ?? mouseFocused)?.RaiseEvent(e);
+            if (e.MouseId != TouchMouseId)
+            {
+                RaiseMouseButton(e, MouseDownEvent);
+            }
+        }
+
+        private void RaiseMouseButton(MouseButtonEventArgs e, RoutedEvent<MouseButtonEventArgs> routedEvent)
+        {
+            var position = e.Position;
+            e.Position = Vector2.Transform(Mouse.Global, inputTransform);
+            e.RoutedEvent = routedEvent;
+            GetMouseTarget()?.RaiseEvent(e);
             e.Position = position;
+        }
+
+        private void TouchPressed(object? sender, TouchEventArgs e)
+        {
+            var hit = VisualTreeHelper.HitTest(this, GetTouchPosition(e.X, e.Y));
+            var target = GetEnabledTarget(hit.VisualHit?.FindFirstObject<UIElement>());
+            if (target == null)
+            {
+                return;
+            }
+
+            touchTargets[e.FingerId] = target;
+            e.RoutedEvent = TouchDownEvent;
+            e.Handled = false;
+            target.RaiseEvent(e);
+        }
+
+        private void TouchMoved(object? sender, TouchMoveEventArgs e)
+        {
+            if (touchTargets.TryGetValue(e.FingerId, out var target))
+            {
+                e.RoutedEvent = TouchMoveEvent;
+                e.Handled = false;
+                target.RaiseEvent(e);
+            }
+        }
+
+        private void TouchReleased(object? sender, TouchEventArgs e)
+        {
+            if (touchTargets.Remove(e.FingerId, out var target))
+            {
+                e.RoutedEvent = TouchUpEvent;
+                e.Handled = false;
+                target.RaiseEvent(e);
+            }
         }
 
         private void MouseMoved(object? sender, MouseMoveEventArgs e)
         {
+            if (e.MouseId == TouchMouseId)
+            {
+                return;
+            }
+
             var x = e.X;
             var y = e.Y;
             var position = new Vector2(x, y);
@@ -264,6 +324,10 @@ namespace HexaEngine.UI
                 Mouse.ButtonDown -= MouseButtonDown;
                 Mouse.ButtonUp -= MouseButtonUp;
                 Mouse.Wheel -= MouseWheel;
+
+                TouchDevices.TouchDown -= TouchPressed;
+                TouchDevices.TouchUp -= TouchReleased;
+                TouchDevices.TouchMotion -= TouchMoved;
 
                 Keyboard.KeyDown -= KeyboardKeyDown;
                 Keyboard.KeyUp -= KeyboardKeyUp;
