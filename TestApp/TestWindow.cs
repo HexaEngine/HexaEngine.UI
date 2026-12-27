@@ -28,6 +28,7 @@
         private ISwapChain swapChain;
         private bool resetTime;
         private bool resize;
+        private float dpiScale = 1;
 
         public override Viewport RenderViewport { get; }
 
@@ -53,9 +54,18 @@
             MakeUI();
         }
 
-        private static Matrix3x2 ComputeInputTransform(int x, int y)
+        private Matrix3x2 ComputeInputTransform(int x, int y)
         {
-            return Matrix3x2.CreateTranslation(-new Vector2(x, y));
+            return Matrix3x2.CreateTranslation(-new Vector2(x, y)) * Matrix3x2.CreateScale(1 / dpiScale);
+        }
+
+        private void ApplyDpiScale()
+        {
+            dpiScale = ContentScale;
+            window.Width = Width / dpiScale;
+            window.Height = Height / dpiScale;
+            window.SetInputTransform(ComputeInputTransform(X, Y));
+            window.InvalidateMeasure();
         }
 
         private void MakeUI()
@@ -63,8 +73,7 @@
             window = new Test { DataContext = new DemoViewModel() };
             window.Show();
             window.OnInvalidateVisual += OnInvalidateVisual;
-            window.InvalidateMeasure();
-            window.SetInputTransform(ComputeInputTransform(X, Y));
+            ApplyDpiScale();
         }
 
         private bool invalidate = true;
@@ -106,6 +115,11 @@
                 resize = false;
             }
 
+            if (dpiScale != ContentScale)
+            {
+                ApplyDpiScale();
+            }
+
             // Initialize time if requested.
             if (resetTime)
             {
@@ -137,9 +151,9 @@
                 context.SetRenderTarget(compositionTexture.RTV, null);
 
                 float L = 0;
-                float R = Width;
+                float R = Width / dpiScale;
                 float T = 0;
-                float B = Height;
+                float B = Height / dpiScale;
                 Matrix4x4 mvp = new
                     (
                      2.0f / (R - L), 0.0f, 0.0f, 0.0f,
@@ -167,8 +181,8 @@
         {
             if (window != null)
             {
-                window.Width = args.NewWidth;
-                window.Height = args.NewHeight;
+                window.Width = args.NewWidth / dpiScale;
+                window.Height = args.NewHeight / dpiScale;
                 compositionTexture.Resize(swapChain.Backbuffer.Description.Format, args.NewWidth, args.NewHeight, 1, 1, CpuAccessFlags.None, GpuAccessFlags.RW);
                 window.InvalidateMeasure();
             }

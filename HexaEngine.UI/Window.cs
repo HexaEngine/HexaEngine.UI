@@ -202,6 +202,8 @@ namespace HexaEngine.UI
 
             var x = e.X;
             var y = e.Y;
+            var relX = e.RelX;
+            var relY = e.RelY;
             var position = new Vector2(x, y);
             Vector2 adjusted = Vector2.Transform(position, inputTransform);
 
@@ -209,10 +211,14 @@ namespace HexaEngine.UI
             {
                 e.X = adjusted.X;
                 e.Y = adjusted.Y;
+                e.RelX = relX * inputTransform.M11;
+                e.RelY = relY * inputTransform.M22;
                 e.RoutedEvent = MouseMoveEvent;
                 GetEnabledTarget(captured)?.RaiseEvent(e);
                 e.X = x;
                 e.Y = y;
+                e.RelX = relX;
+                e.RelY = relY;
                 return;
             }
 
@@ -240,6 +246,8 @@ namespace HexaEngine.UI
 
             e.X = adjusted.X;
             e.Y = adjusted.Y;
+            e.RelX = relX * inputTransform.M11;
+            e.RelY = relY * inputTransform.M22;
 
             var first = GetEnabledTarget(result.VisualHit.FindFirstObject<UIElement>());
 
@@ -253,6 +261,8 @@ namespace HexaEngine.UI
 
             e.X = x;
             e.Y = y;
+            e.RelX = relX;
+            e.RelY = relY;
         }
 
         protected virtual void OnMouseLeave()

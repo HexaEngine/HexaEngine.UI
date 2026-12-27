@@ -240,6 +240,10 @@
 
             SetupRenderState(viewport, ctx);
 
+            var scaleX = transform.M11 * viewport.Width * 0.5f;
+            var scaleY = -transform.M22 * viewport.Height * 0.5f;
+            var boundsScale = new Vector4(scaleX, scaleY, scaleX, scaleY);
+
             uint global_idx_offset = 0;
             int global_vtx_offset = 0;
 
@@ -247,7 +251,7 @@
             {
                 var cmd = cmdList.CmdBuffer[i];
                 var clip = cmd.ClipRect;
-                var bounds = cmd.Bounds.ToVec4();
+                var bounds = cmd.Bounds.ToVec4() * boundsScale;
 
                 if (cmd.Brush == null)
                 {
@@ -284,7 +288,11 @@
                         break;
                 }
 
-                ctx.SetScissorRect(clip.Left, clip.Top, clip.Right, clip.Bottom);
+                var left = (int)(clip.Left * scaleX);
+                var top = (int)(clip.Top * scaleY);
+                var right = (int)MathF.Ceiling(clip.Right * scaleX);
+                var bottom = (int)MathF.Ceiling(clip.Bottom * scaleY);
+                ctx.SetScissorRect(left, top, right, bottom);
                 ctx.DrawIndexedInstanced(cmd.IndexCount, 1, global_idx_offset, global_vtx_offset, 0);
 
                 global_idx_offset += cmd.IndexCount;

@@ -259,7 +259,8 @@
 
         protected static Vector2 GetTouchPosition(float x, float y)
         {
-            return new Vector2(x * Application.MainWindow.Width, y * Application.MainWindow.Height);
+            var window = Application.MainWindow;
+            return new Vector2(x * window.Width, y * window.Height) / window.ContentScale;
         }
 
         private static void HandleMouseDown(UIElement? sender, MouseButtonEventArgs e)
