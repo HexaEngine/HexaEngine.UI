@@ -8,8 +8,6 @@
     [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)]
     public class Button : ButtonBase
     {
-        private Brush? background;
-
         public Button()
         {
             Focusable = true;
@@ -19,18 +17,17 @@
 
         public Brush? HighlightBrush { get => GetValue(HighlightBrushProperty); set => SetValue(HighlightBrushProperty, value); }
 
+        protected override Brush? CurrentBackground => IsMouseOver ? HighlightBrush : Background;
+
         protected override void OnMouseEnter(MouseEventArgs args)
         {
             base.OnMouseEnter(args);
-            background = Background;
-            Background = HighlightBrush;
             InvalidateVisual();
         }
 
         protected override void OnMouseLeave(MouseEventArgs args)
         {
             base.OnMouseLeave(args);
-            Background = background;
             InvalidateVisual();
         }
     }

@@ -66,7 +66,7 @@
                 {
                     FontType.Sprite => new SpriteFont(device, library, file, fontSize),
                     FontType.Vector => new VectorFont(device, library, file, fontSize),
-                    _ => throw new NotSupportedException("Font Type \"{FontType}\" is not supported"),
+                    _ => throw new NotSupportedException($"Font Type \"{FontType}\" is not supported"),
                 };
 
                 AddResource(font);

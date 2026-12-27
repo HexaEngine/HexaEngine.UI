@@ -83,17 +83,10 @@
             InvalidateArrange();
         }
 
-        public override void Initialize()
-        {
-            base.Initialize();
-            Children.ForEach(child => child.Initialize());
-        }
-
         internal override void Uninitialize()
         {
             Children.ElementAdded -= OnChildAdded;
             Children.ElementRemoved -= OnChildRemoved;
-            Children.ForEach(child => child.Uninitialize());
             base.Uninitialize();
         }
 

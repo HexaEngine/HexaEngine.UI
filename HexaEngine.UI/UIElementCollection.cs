@@ -13,7 +13,26 @@
             this.parent = parent;
         }
 
-        public UIElement this[int index] { get => ((IList<UIElement>)objects)[index]; set => ((IList<UIElement>)objects)[index] = value; }
+        public UIElement this[int index]
+        {
+            get => objects[index];
+            set
+            {
+                var old = objects[index];
+                if (old == value)
+                {
+                    return;
+                }
+
+                ThrowIfHasParent(value);
+                parent.RemoveVisualChild(old);
+                old.Uninitialize();
+                objects[index] = value;
+                ElementRemoved?.Invoke(this, old);
+                Attach(value, index);
+                parent.InvalidateMeasure();
+            }
+        }
 
         public int Count => ((ICollection<UIElement>)objects).Count;
 
@@ -33,19 +52,37 @@
 
         public void Add(UIElement item)
         {
+            ThrowIfHasParent(item);
+            objects.Add(item);
+            Attach(item, objects.Count - 1);
+            parent.InvalidateMeasure();
+        }
+
+        private static void ThrowIfHasParent(UIElement item)
+        {
             if (item.Parent != null)
             {
                 throw new InvalidOperationException("The UIElement element already has a parent and cannot be added as a child to another UIElement.");
             }
-            item.Parent = parent;
-            objects.Add(item);
-            ElementAdded?.Invoke(this, item);
+        }
+
+        private void Attach(UIElement item, int index)
+        {
             parent.AddVisualChild(item);
+
+            // Keep the visual order equal to the child order, it decides which element is on top.
+            var visuals = parent.VisualChildren;
+            if (index < visuals.Count - 1)
+            {
+                visuals.RemoveAt(visuals.Count - 1);
+                visuals.Insert(index, item);
+            }
+
+            ElementAdded?.Invoke(this, item);
             if (parent.IsInitialized && !item.IsInitialized)
             {
                 item.Initialize();
             }
-            parent.InvalidateMeasure();
         }
 
         public void Clear()
@@ -65,19 +102,10 @@
         {
             foreach (var item in items)
             {
-                if (item.Parent != null)
-                {
-                    throw new InvalidOperationException("The UIElement element already has a parent and cannot be added as a child to another UIElement.");
-                }
-
-                ElementAdded?.Invoke(this, item);
-                parent.AddVisualChild(item);
-                if (parent.IsInitialized && !item.IsInitialized)
-                {
-                    item.Initialize();
-                }
+                ThrowIfHasParent(item);
+                objects.Add(item);
+                Attach(item, objects.Count - 1);
             }
-            objects.AddRange(items);
             parent.InvalidateMeasure();
         }
 
@@ -114,12 +142,7 @@
 
         public void CopyTo(UIElement[] array, int arrayIndex)
         {
-            ((ICollection<UIElement>)objects).CopyTo(array, arrayIndex);
-            foreach (var element in array)
-            {
-                element.Parent = parent;
-                ElementAdded?.Invoke(this, element);
-            }
+            objects.CopyTo(array, arrayIndex);
         }
 
         public IEnumerator<UIElement> GetEnumerator()
@@ -134,8 +157,10 @@
 
         public void Insert(int index, UIElement item)
         {
-            item.Parent = parent;
-            ((IList<UIElement>)objects).Insert(index, item);
+            ThrowIfHasParent(item);
+            objects.Insert(index, item);
+            Attach(item, index);
+            parent.InvalidateMeasure();
         }
 
         public void ForEach(Action<UIElement> p)

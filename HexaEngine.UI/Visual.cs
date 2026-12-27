@@ -42,11 +42,13 @@
         {
             VisualChildren.Add(visual);
             visual.Parent = this;
+            visual.VisualParent = this;
         }
 
         public void RemoveVisualChild(Visual visual)
         {
             visual.Parent = null;
+            visual.VisualParent = null;
             VisualChildren.Remove(visual);
         }
 

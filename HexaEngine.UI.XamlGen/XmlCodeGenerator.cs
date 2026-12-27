@@ -57,13 +57,14 @@ namespace HexaEngine.UI.XamlGen
 
         private string GenerateCode(string wszInputFilePath, string bstrInputFileContents, string wszDefaultNamespace)
         {
+            string generatorPath = GetGeneratorPath();
             string tempFile = Path.GetTempFileName();
             string outputFile = Path.GetTempFileName();
 
             try
             {
                 File.WriteAllLines(tempFile, GetReferences());
-                ProcessStartInfo psi = new("C:\\Users\\junam\\source\\repos\\HexaEngine.UI\\HexaEngine.UI.XamlGenCli\\bin\\Publish\\win-x64\\HexaXamlGen.exe")
+                ProcessStartInfo psi = new(generatorPath)
                 {
                     UseShellExecute = false,
                     CreateNoWindow = true,
@@ -88,6 +89,23 @@ namespace HexaEngine.UI.XamlGen
                 File.Delete(tempFile);
                 File.Delete(outputFile);
             }
+        }
+
+        private static string GetGeneratorPath()
+        {
+            string? sdkPath = Environment.GetEnvironmentVariable("HEXA_ENGINE_SDK");
+            if (string.IsNullOrWhiteSpace(sdkPath))
+            {
+                throw new InvalidOperationException("The HEXA_ENGINE_SDK environment variable is not set. Set it and restart Visual Studio.");
+            }
+
+            string path = Path.Combine(sdkPath, "HexaXamlGen.exe");
+            if (!File.Exists(path))
+            {
+                throw new FileNotFoundException($"HexaXamlGen.exe was not found at '{path}'.", path);
+            }
+
+            return path;
         }
 
         private static readonly HashSet<string> ignoredProjects = ["HexaEngine.UI.XamlGen", "HexaEngine.UI.XamlGenCli"];

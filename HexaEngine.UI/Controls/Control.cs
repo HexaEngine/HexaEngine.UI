@@ -56,124 +56,98 @@
             remove => RemoveHandler(MouseDoubleClickEvent, value);
         }
 
-        public static readonly DependencyProperty<string> FontFamilyNameProperty = DependencyProperty.Register<Control, string>(nameof(FontFamilyName), false, new("Arial"));
+        public static readonly DependencyProperty<string> FontFamilyNameProperty = DependencyProperty.Register<Control, string>(nameof(FontFamilyName), false, new("Arial", OnFontChanged));
 
         public string FontFamilyName
         {
             get => GetValue(FontFamilyNameProperty) ?? "Arial";
-            set
-            {
-                SetValue(FontFamilyNameProperty, value);
-                CreateTextFormat();
-            }
+            set => SetValue(FontFamilyNameProperty, value);
         }
 
-        public static readonly DependencyProperty<FontStyle> FontStyleProperty = DependencyProperty.Register<Control, FontStyle>(nameof(FontStyle), false, new(FontStyle.Regular));
+        public static readonly DependencyProperty<FontStyle> FontStyleProperty = DependencyProperty.Register<Control, FontStyle>(nameof(FontStyle), false, new(FontStyle.Regular, OnFontChanged));
 
         public FontStyle FontStyle
         {
             get => GetValue(FontStyleProperty);
-            set
-            {
-                SetValue(FontStyleProperty, value);
-                CreateTextFormat();
-            }
+            set => SetValue(FontStyleProperty, value);
         }
 
-        public static readonly DependencyProperty<FontWeight> FontWeightProperty = DependencyProperty.Register<Control, FontWeight>(nameof(FontWeight), false, new(FontWeight.Normal));
+        public static readonly DependencyProperty<FontWeight> FontWeightProperty = DependencyProperty.Register<Control, FontWeight>(nameof(FontWeight), false, new(FontWeight.Normal, OnFontChanged));
 
         public FontWeight FontWeight
         {
             get => GetValue(FontWeightProperty);
-            set
-            {
-                SetValue(FontWeightProperty, value);
-                CreateTextFormat();
-            }
+            set => SetValue(FontWeightProperty, value);
         }
 
-        public static readonly DependencyProperty<float> IncrementalTabStopProperty = DependencyProperty.Register<Control, float>(nameof(IncrementalTabStop), false, new(48f));
+        public static readonly DependencyProperty<float> IncrementalTabStopProperty = DependencyProperty.Register<Control, float>(nameof(IncrementalTabStop), false, new(48f, OnTextFormatChanged));
 
         public float IncrementalTabStop
         {
             get => GetValue(IncrementalTabStopProperty);
-            set
-            {
-                SetValue(IncrementalTabStopProperty, value);
-                UpdateTextFormat();
-            }
+            set => SetValue(IncrementalTabStopProperty, value);
         }
 
-        public static readonly DependencyProperty<FlowDirection> FlowDirectionProperty = DependencyProperty.Register<Control, FlowDirection>(nameof(FlowDirection), false, new(FlowDirection.TopToBottom));
+        public static readonly DependencyProperty<FlowDirection> FlowDirectionProperty = DependencyProperty.Register<Control, FlowDirection>(nameof(FlowDirection), false, new(FlowDirection.TopToBottom, OnTextFormatChanged));
 
         public FlowDirection FlowDirection
         {
             get => GetValue(FlowDirectionProperty);
-            set
-            {
-                SetValue(FlowDirectionProperty, value);
-                UpdateTextFormat();
-            }
+            set => SetValue(FlowDirectionProperty, value);
         }
 
-        public static readonly DependencyProperty<ReadingDirection> ReadingDirectionProperty = DependencyProperty.Register<Control, ReadingDirection>(nameof(ReadingDirection), false, new(ReadingDirection.LeftToRight));
+        public static readonly DependencyProperty<ReadingDirection> ReadingDirectionProperty = DependencyProperty.Register<Control, ReadingDirection>(nameof(ReadingDirection), false, new(ReadingDirection.LeftToRight, OnTextFormatChanged));
 
         public ReadingDirection ReadingDirection
         {
             get => GetValue(ReadingDirectionProperty);
-            set
-            {
-                SetValue(ReadingDirectionProperty, value);
-                UpdateTextFormat();
-            }
+            set => SetValue(ReadingDirectionProperty, value);
         }
 
-        public static readonly DependencyProperty<WordWrapping> WordWrappingProperty = DependencyProperty.Register<Control, WordWrapping>(nameof(WordWrapping), false, new(WordWrapping.NoWrap));
+        public static readonly DependencyProperty<WordWrapping> WordWrappingProperty = DependencyProperty.Register<Control, WordWrapping>(nameof(WordWrapping), false, new(WordWrapping.NoWrap, OnTextFormatChanged));
 
         public WordWrapping WordWrapping
         {
             get => GetValue(WordWrappingProperty);
-            set
-            {
-                SetValue(WordWrappingProperty, value);
-                UpdateTextFormat();
-            }
+            set => SetValue(WordWrappingProperty, value);
         }
 
-        public static readonly DependencyProperty<ParagraphAlignment> ParagraphAlignmentProperty = DependencyProperty.Register<Control, ParagraphAlignment>(nameof(ParagraphAlignment), false, new(ParagraphAlignment.Left));
+        public static readonly DependencyProperty<ParagraphAlignment> ParagraphAlignmentProperty = DependencyProperty.Register<Control, ParagraphAlignment>(nameof(ParagraphAlignment), false, new(ParagraphAlignment.Left, OnTextFormatChanged));
 
         public ParagraphAlignment ParagraphAlignment
         {
             get => GetValue(ParagraphAlignmentProperty);
-            set
-            {
-                SetValue(ParagraphAlignmentProperty, value);
-                UpdateTextFormat();
-            }
+            set => SetValue(ParagraphAlignmentProperty, value);
         }
 
-        public static readonly DependencyProperty<TextAlignment> TextAlignmentProperty = DependencyProperty.Register<Control, TextAlignment>(nameof(TextAlignment), false, new(TextAlignment.Leading));
+        public static readonly DependencyProperty<TextAlignment> TextAlignmentProperty = DependencyProperty.Register<Control, TextAlignment>(nameof(TextAlignment), false, new(TextAlignment.Leading, OnTextFormatChanged));
 
         public TextAlignment TextAlignment
         {
             get => GetValue(TextAlignmentProperty);
-            set
-            {
-                SetValue(TextAlignmentProperty, value);
-                UpdateTextFormat();
-            }
+            set => SetValue(TextAlignmentProperty, value);
         }
 
-        public static readonly DependencyProperty<float> FontSizeProperty = DependencyProperty.Register<Control, float>(nameof(FontSize), false, new(17f));
+        public static readonly DependencyProperty<float> FontSizeProperty = DependencyProperty.Register<Control, float>(nameof(FontSize), false, new(17f, OnTextFormatChanged));
 
         public float FontSize
         {
             get => GetValue(FontSizeProperty);
-            set
+            set => SetValue(FontSizeProperty, value);
+        }
+
+        private static void OnFontChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            var control = (Control)d;
+            if (control.Format != null)
             {
-                SetValue(FontSizeProperty, value);
-                UpdateTextFormat();
+                control.CreateTextFormat();
             }
+        }
+
+        private static void OnTextFormatChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            ((Control)d).UpdateTextFormat();
         }
 
         internal void CreateTextFormat()
@@ -200,10 +174,13 @@
                 {
                     layouts.RemoveAt(i);
                     i--;
+                    continue;
                 }
                 layout.Format = Format;
             }
         }
+
+        protected virtual Brush? CurrentBackground => Background;
 
         public override sealed void Render(UICommandList commandList)
         {
@@ -230,7 +207,7 @@
             }
 
             commandList.Transform = Matrix3x2.CreateTranslation(BaseOffset.Translation + new Vector2(BorderThickness.Left, BorderThickness.Top));
-            Brush backgroundBrush = Background ?? Brushes.Alpha;
+            Brush backgroundBrush = CurrentBackground ?? Brushes.Alpha;
             commandList.FillRect(new(0, 0, contentPaddingSize.X, contentPaddingSize.Y), backgroundBrush);
 
             commandList.Transform = Matrix3x2.CreateTranslation(ContentOffset.Translation + new Vector2(BorderThickness.Left, BorderThickness.Top));

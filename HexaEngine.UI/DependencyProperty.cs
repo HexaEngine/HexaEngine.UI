@@ -65,16 +65,20 @@
 
         public PropertyMetadata? GetMetadata(Type type)
         {
+            // The most derived owner wins, so overrides on derived types apply.
+            Type? bestOwner = null;
+            PropertyMetadata? best = null;
             for (int i = 0; i < meta.Count; i++)
             {
                 var (owner, metadata) = meta[i];
-                if (type.IsAssignableTo(owner))
+                if (type.IsAssignableTo(owner) && (bestOwner == null || owner.IsAssignableTo(bestOwner)))
                 {
-                    return metadata;
+                    bestOwner = owner;
+                    best = metadata;
                 }
             }
 
-            return null;
+            return best;
         }
 
         public virtual bool IsValidType(object value)

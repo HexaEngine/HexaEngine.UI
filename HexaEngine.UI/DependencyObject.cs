@@ -97,38 +97,7 @@
                 value = metadata.CoerceValueCallback(this, value);
             }
 
-            properties.TryGetValue(dp, out var oldValue);
-
-            DependencyPropertyChangedEventArgs e = new(dp, oldValue, value);
-
-            OnPropertyChanged(e);
-            metadata.PropertyChangedCallback?.Invoke(this, e);
-
-            if (metadata is FrameworkMetadata frameworkMetadata && this is UIElement element)
-            {
-                if (frameworkMetadata.AffectsMeasure)
-                {
-                    element.InvalidateMeasure();
-                }
-
-                if (frameworkMetadata.AffectsArrange)
-                {
-                    element.InvalidateArrange();
-                }
-
-                if (frameworkMetadata.AffectsRender)
-                {
-                    element.InvalidateVisual();
-                }
-            }
-
-            if (metadata.DefaultValue != null && metadata.DefaultValue.Equals(value))
-            {
-                properties.Remove(dp);
-                return;
-            }
-
-            properties[dp] = value;
+            StoreValue(dp, metadata, value);
         }
 
         public TType? GetValue<TType>(DependencyProperty<TType> dp)
@@ -158,9 +127,35 @@
                 value = (TType?)metadata.CoerceValueCallback(this, value);
             }
 
-            properties.TryGetValue(dp, out var oldValue);
+            StoreValue(dp, metadata, value);
+        }
 
-            DependencyPropertyChangedEventArgs e = new(dp, oldValue, value);
+        private void StoreValue(DependencyProperty dp, PropertyMetadata metadata, object? value)
+        {
+            if (!properties.TryGetValue(dp, out var oldValue))
+            {
+                oldValue = metadata.DefaultValue;
+            }
+
+            // Store first, so callbacks and layout see the new value.
+            if (metadata.DefaultValue != null && metadata.DefaultValue.Equals(value))
+            {
+                properties.Remove(dp);
+            }
+            else
+            {
+                properties[dp] = value;
+            }
+
+            if (!Equals(oldValue, value))
+            {
+                NotifyValueChanged(dp, metadata, oldValue, value);
+            }
+        }
+
+        private void NotifyValueChanged(DependencyProperty dp, PropertyMetadata metadata, object? oldValue, object? newValue)
+        {
+            DependencyPropertyChangedEventArgs e = new(dp, oldValue, newValue);
 
             OnPropertyChanged(e);
             metadata.PropertyChangedCallback?.Invoke(this, e);
@@ -176,15 +171,12 @@
                 {
                     element.InvalidateArrange();
                 }
-            }
 
-            if (metadata.DefaultValue != null && metadata.DefaultValue.Equals(value))
-            {
-                properties.Remove(dp);
-                return;
+                if (frameworkMetadata.AffectsRender)
+                {
+                    element.InvalidateVisual();
+                }
             }
-
-            properties[dp] = value;
         }
 
         internal void SetStyleValue(DependencyProperty dp, object? value)
@@ -217,14 +209,10 @@
         {
             styledProperties?.Remove(dp);
             PropertyMetadata metadata = dp.GetMetadata(this) ?? throw new ArgumentException($"'{dp.Name}' is not registered with type '{DependencyObjectType}'");
-            properties.TryGetValue(dp, out var oldValue);
-
-            DependencyPropertyChangedEventArgs e = new(dp, oldValue, metadata.DefaultValue);
-
-            OnPropertyChanged(e);
-            metadata.PropertyChangedCallback?.Invoke(this, e);
-
-            properties.Remove(dp);
+            if (properties.Remove(dp, out var oldValue) && !Equals(oldValue, metadata.DefaultValue))
+            {
+                NotifyValueChanged(dp, metadata, oldValue, metadata.DefaultValue);
+            }
         }
 
         public void CoerceValue(DependencyProperty dp)
@@ -243,15 +231,12 @@
 
             var newValue = metadata.CoerceValueCallback.Invoke(this, oldValue);
 
-            if (newValue != oldValue)
-            {
-                DependencyPropertyChangedEventArgs e = new(dp, oldValue, newValue);
-
-                OnPropertyChanged(e);
-                metadata.PropertyChangedCallback?.Invoke(this, e);
-            }
-
             properties[dp] = newValue;
+
+            if (!Equals(newValue, oldValue))
+            {
+                NotifyValueChanged(dp, metadata, oldValue, newValue);
+            }
         }
     }
 }

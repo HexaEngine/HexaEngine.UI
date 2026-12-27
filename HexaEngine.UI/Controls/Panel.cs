@@ -20,6 +20,24 @@
 
         public Brush? Background { get => GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
 
+        public override void Initialize()
+        {
+            base.Initialize();
+            for (int i = 0; i < Children.Count; i++)
+            {
+                Children[i].Initialize();
+            }
+        }
+
+        internal override void Uninitialize()
+        {
+            for (int i = 0; i < Children.Count; i++)
+            {
+                Children[i].Uninitialize();
+            }
+            base.Uninitialize();
+        }
+
         public override sealed void Render(UICommandList commandList)
         {
             if (Visibility != Visibility.Visible)

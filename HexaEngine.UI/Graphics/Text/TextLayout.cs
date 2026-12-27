@@ -209,14 +209,8 @@
 
                 characterMetrics.Add(new(text, i, nextPositionX - penX));
 
-                if (nextPositionX > maxWidth)
+                if (nextPositionX > maxWidth && wordWrapping != WordWrapping.NoWrap)
                 {
-                    if (wordWrapping == WordWrapping.NoWrap)
-                    {
-                        EmitLine(ref penX, ref penY, lineHeight, ref span, i--);
-                        return;
-                    }
-
                     if (wordWrapping == WordWrapping.WrapWord)
                     {
                         // Reverse search for ' ' space char to find word boundary.
@@ -353,6 +347,21 @@
             commandList.ExecuteCommandList(preRecordedList);
         }
 
+        // Justified text is not handled.
+        public float GetLineOffsetX(in LineMetrics line)
+        {
+            TextAlignment alignment = Format.TextAlignment;
+            bool rightToLeft = Format.ReadingDirection == ReadingDirection.RightToLeft;
+
+            return alignment switch
+            {
+                TextAlignment.Center => (metrics.Width - line.Size.X) / 2,
+                TextAlignment.Leading => rightToLeft ? metrics.Width - line.Size.X : 0,
+                TextAlignment.Trailing => rightToLeft ? 0 : metrics.Width - line.Size.X,
+                _ => 0,
+            };
+        }
+
         public Vector2 GetCursorPosition(int index)
         {
             if (index == -1)
@@ -394,7 +403,7 @@
                 penY += lineHeight;
             }
 
-            float penX = 0;
+            float penX = GetLineOffsetX(selectedLineMetrics);
             for (int i = selectedLineMetrics.Text.Start; i < index; i++)
             {
                 penX += characterMetrics[i].Width;
@@ -425,7 +434,7 @@
 
             var line = metrics.LineMetrics[lineIndex];
 
-            float penX = 0;
+            float penX = GetLineOffsetX(line);
 
             for (int i = line.Text.Start; i < line.Text.End; i++)
             {

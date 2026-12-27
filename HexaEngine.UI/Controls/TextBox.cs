@@ -57,19 +57,39 @@
             }
         }
 
-        public static readonly DependencyProperty<string> TextProperty = DependencyProperty.Register<TextBox, string>(nameof(Text), false, new PropertyMetadata(null));
+        public static readonly DependencyProperty<string> TextProperty = DependencyProperty.Register<TextBox, string>(nameof(Text), false, new PropertyMetadata(null, OnTextPropertyChanged));
 
         public string? Text
         {
             get => GetValue(TextProperty);
-            set
+            set => SetValue(TextProperty, value);
+        }
+
+        private static void OnTextPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            ((TextBox)d).ApplyText(e);
+        }
+
+        private void ApplyText(DependencyPropertyChangedEventArgs e)
+        {
+            var newText = (string?)e.NewValue;
+            int length = newText?.Length ?? 0;
+            cursorPosition = Math.Min(cursorPosition, length);
+            if (textSelection.Start > length || textSelection.End > length)
             {
-                if (value != null)
-                {
-                    textLayout ??= CreateTextLayout(value, float.MaxValue, float.MaxValue);
-                }
-                SetValue(TextProperty, value);
+                textSelection = TextSelection.Invalid;
             }
+
+            if (textLayout != null)
+            {
+                textLayout.Text = newText ?? string.Empty;
+            }
+            else if (newText != null)
+            {
+                textLayout = CreateTextLayout(newText, float.MaxValue, float.MaxValue);
+            }
+
+            InvalidateMeasure();
         }
 
         protected override void OnGotFocus(FocusGainedEventArgs args)
@@ -532,11 +552,11 @@
 
                     lineStartPos = (start > lineStartIndex)
                         ? textLayout.GetCursorPosition(start)  // Partial line start
-                        : lineMetric.Position;                 // Full line start
+                        : lineMetric.Position + new Vector2(textLayout.GetLineOffsetX(lineMetric), 0); // Full line start
 
                     lineEndPos = isEnd
                         ? new Vector2(textLayout.GetCursorPosition(end).X, lineMetric.Position.Y + lineHeight) // Partial line end
-                        : lineMetric.Position + lineMetric.Size; // Full line end
+                        : lineMetric.Position + lineMetric.Size + new Vector2(textLayout.GetLineOffsetX(lineMetric), 0); // Full line end
 
                     commandList.FillRect(lineStartPos, lineEndPos, selectionBrush!, tint);
 

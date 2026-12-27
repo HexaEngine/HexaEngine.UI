@@ -69,7 +69,7 @@
             while (true)
             {
                 bool exit = true;
-                for (int i = 0; i < target.VisualChildren.Count; i++)
+                for (int i = target.VisualChildren.Count - 1; i >= 0; i--)
                 {
                     var child = target.VisualChildren[i];
                     if (child.BoundingBox.Contains(point))
@@ -111,7 +111,7 @@
             while (true)
             {
                 bool exit = true;
-                for (int i = 0; i < target.VisualChildren.Count; i++)
+                for (int i = target.VisualChildren.Count - 1; i >= 0; i--)
                 {
                     var child = target.VisualChildren[i];
 

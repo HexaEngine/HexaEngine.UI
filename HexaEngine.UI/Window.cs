@@ -16,11 +16,11 @@
 
         public static readonly DependencyProperty<Color> BackgroundColorProperty = DependencyProperty.Register<Window, Color>(nameof(BackgroundColor), false, new FrameworkMetadata(Colors.White) { AffectsRender = true });
 
-        public Color BackgroundColor { get; set; } = Colors.White;
+        public Color BackgroundColor { get => GetValue(BackgroundColorProperty); set => SetValue(BackgroundColorProperty, value); }
 
         public static readonly DependencyProperty<string?> TitleProperty = DependencyProperty.Register<Window, string?>(nameof(Title), false, new FrameworkMetadata() { AffectsRender = true });
 
-        public string? Title { get; set; }
+        public string? Title { get => GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
 
         public UIElementCollection Children { get; } = null!;
 
@@ -69,25 +69,45 @@
         private new void MouseWheel(object? sender, MouseWheelEventArgs e)
         {
             e.RoutedEvent = MouseWheelEvent;
-            mouseFocused?.RaiseEvent(e);
+            GetEnabledTarget(mouseFocused)?.RaiseEvent(e);
+        }
+
+        private static UIElement? GetEnabledTarget(UIElement? element)
+        {
+            var target = element;
+            for (DependencyObject? current = element; current != null; current = current.Parent)
+            {
+                if (current is UIElement { IsEnabled: false })
+                {
+                    target = current.Parent as UIElement;
+                }
+            }
+
+            return target;
+        }
+
+        private static IInputElement? GetKeyboardTarget()
+        {
+            var focused = Focused;
+            return focused is UIElement element && GetEnabledTarget(element) != element ? null : focused;
         }
 
         private void KeyboardTextInput(object? sender, TextInputEventArgs e)
         {
             e.RoutedEvent = TextInputEvent;
-            Focused?.RaiseEvent(e);
+            GetKeyboardTarget()?.RaiseEvent(e);
         }
 
         private void KeyboardKeyUp(object? sender, KeyboardEventArgs e)
         {
             e.RoutedEvent = KeyUpEvent;
-            Focused?.RaiseEvent(e);
+            GetKeyboardTarget()?.RaiseEvent(e);
         }
 
         private void KeyboardKeyDown(object? sender, KeyboardEventArgs e)
         {
             e.RoutedEvent = KeyDownEvent;
-            Focused?.RaiseEvent(e);
+            GetKeyboardTarget()?.RaiseEvent(e);
         }
 
         private void MouseButtonUp(object? sender, MouseButtonEventArgs e)
@@ -96,7 +116,7 @@
             Vector2 adjusted = Vector2.Transform(Mouse.Global, inputTransform);
             e.Position = adjusted;
             e.RoutedEvent = MouseUpEvent;
-            mouseFocused?.RaiseEvent(e);
+            GetEnabledTarget(mouseFocused)?.RaiseEvent(e);
             e.Position = position;
         }
 
@@ -106,7 +126,7 @@
             Vector2 adjusted = Vector2.Transform(Mouse.Global, inputTransform);
             e.Position = adjusted;
             e.RoutedEvent = MouseDownEvent;
-            mouseFocused?.RaiseEvent(e);
+            GetEnabledTarget(mouseFocused)?.RaiseEvent(e);
             e.Position = position;
         }
 
@@ -142,7 +162,7 @@
             e.X = adjusted.X;
             e.Y = adjusted.Y;
 
-            var first = result.VisualHit.FindFirstObject<UIElement>();
+            var first = GetEnabledTarget(result.VisualHit.FindFirstObject<UIElement>());
 
             if (first != null)
             {

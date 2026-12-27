@@ -238,6 +238,10 @@ namespace HexaEngine.UI.XamlGen
                         {
                             variableName = nameValue;
                             writer.WriteLine($"{variableName} = new {typeName.Name}();");
+                            if (AssemblyCache.GetType(typeName)?.TryGetProperty("Name", out _) == true)
+                            {
+                                writer.WriteLine($"{variableName}.Name = {QuoteString(nameValue)};");
+                            }
                         }
                         else if (currentContext.IsPropertyElement)
                         {
@@ -337,7 +341,7 @@ namespace HexaEngine.UI.XamlGen
 
                             while (reader.MoveToNextAttribute())
                             {
-                                if (reader.Name == "xmlns" || reader.Name.StartsWith("xmlns:") || reader.Name == "Name")
+                                if (reader.Name == "xmlns" || reader.Prefix.Length != 0 || reader.Name == "Name")
                                 {
                                     continue;
                                 }
@@ -361,6 +365,10 @@ namespace HexaEngine.UI.XamlGen
                                     {
                                         eventHandlerQueue.Enqueue($"{variableName}.AddHandler({typeName}.{eventInfo.Field!.Name}, {propertyValue});");
                                     }
+                                    else
+                                    {
+                                        throw new InvalidOperationException($"Attached property or event '{propertyName}' was not found.");
+                                    }
                                 }
                                 else
                                 {
@@ -376,6 +384,10 @@ namespace HexaEngine.UI.XamlGen
                                     else if (typeInfo.TryGetEvent(propertyName, out var _))
                                     {
                                         eventHandlerQueue.Enqueue($"{variableName}.{propertyName} += {propertyValue};");
+                                    }
+                                    else
+                                    {
+                                        throw new InvalidOperationException($"Property or event '{propertyName}' was not found on '{typeName}'.");
                                     }
                                 }
                             }
@@ -411,7 +423,7 @@ namespace HexaEngine.UI.XamlGen
 
                             // Get the content property name dynamically
                             string contentProperty = AssemblyCache.GetContentPropertyName(currentContext.TypeName) ?? throw new InvalidOperationException();
-                            writer.WriteLine($"{currentContext.VariableName}.{contentProperty} = \"{textValue}\";");
+                            writer.WriteLine($"{currentContext.VariableName}.{contentProperty} = {QuoteString(textValue)};");
                         }
                         break;
 

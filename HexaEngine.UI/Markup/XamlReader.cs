@@ -62,6 +62,7 @@
         {
             object? root = null;
             xmlnsDic.Clear();
+            rootNamespaceUri = null!;
             using XmlReader reader = XmlReader.Create(filePath);
 
             XamlSchemaContext schemaContext = new(AppDomain.CurrentDomain.GetAssemblies());
@@ -85,7 +86,7 @@
                         if (indexOfDot != -1)
                         {
                             string propName = reader.Name[(indexOfDot + 1)..];
-                            object nextProp = CreatePropertyType(current, propName)!;
+                            object nextProp = CreatePropertyType(current ?? throw new InvalidOperationException($"Property element '{reader.Name}' has no parent element."), propName)!;
                             if (current != null)
                             {
                                 stack.Push(current);
@@ -145,7 +146,8 @@
 
         private static object? CreatePropertyType(object instance, string propertyName)
         {
-            var propertyInfo = instance.GetType().GetProperty(propertyName);
+            var propertyInfo = instance.GetType().GetProperty(propertyName)
+                ?? throw new InvalidOperationException($"Property '{propertyName}' was not found on '{instance.GetType()}'.");
             object value;
             if (propertyInfo.CanWrite)
             {
@@ -186,7 +188,8 @@
                     XamlTypeName xamlTypeName = XamlTypeName.Parse(typeName, xmlnsDic);
                     XamlType xamlType = schemaContext.GetXamlType(xamlTypeName);
                     Type attachedType = xamlType.UnderlyingType;
-                    var dp = DependencyProperty.GetByName(attachedType, attachedPropertyName);
+                    var dp = DependencyProperty.GetByName(attachedType, attachedPropertyName)
+                        ?? throw new InvalidOperationException($"Attached property '{reader.Name}' was not found.");
 
                     for (var i = 0; i < propertyParsers.Count; i++)
                     {

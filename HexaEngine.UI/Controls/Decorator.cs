@@ -91,15 +91,13 @@
             if (oldChild != null)
             {
                 oldChild.Uninitialize();
-                oldChild.Parent = null;
                 //decorator.LogicalChildren.Clear();
-                decorator.VisualChildren.Remove(oldChild);
+                decorator.RemoveVisualChild(oldChild);
             }
 
             if (newChild != null)
             {
-                (newChild).Parent = (decorator);
-                decorator.VisualChildren.Add(newChild);
+                decorator.AddVisualChild(newChild);
                 //decorator.LogicalChildren.Add(newChild);
 
                 if (decorator.IsInitialized)

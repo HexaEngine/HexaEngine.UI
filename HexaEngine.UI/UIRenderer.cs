@@ -128,6 +128,7 @@
 
             constantBuffer = new(CpuAccessFlags.Write);
             colorBuffer = new(CpuAccessFlags.Write);
+            CreateFontsTexture(device);
 
             primPso = device.CreateGraphicsPipelineState(new GraphicsPipelineDesc()
             {
@@ -159,8 +160,6 @@
 
             bezierPso.Bindings.SetCBV("matrixBuffer", constantBuffer);
             bezierPso.Bindings.SetCBV("CBSolidColorBrush", colorBuffer);
-
-            CreateFontsTexture(device);
         }
 
         private void SetupRenderState(Viewport viewport, IGraphicsContext ctx)
