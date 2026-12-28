@@ -153,7 +153,7 @@ text</TextBox>
 
 		<StackPanel Grid.Column="2" Grid.Row="2" Margin="8">
 			<Label Style="{StaticResource HeaderStyle}">Scroll viewer</Label>
-			<ScrollViewer Width="240" Height="160" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+			<ScrollViewer Width="240" Height="110" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
 				<StackPanel>
 					<Label>Scrollable line 1</Label>
 					<Label>Scrollable line 2</Label>
@@ -177,6 +177,18 @@ text</TextBox>
 					<Label>Scrollable line 20</Label>
 					<Button Click="OnScrolledClick">Button at the bottom</Button>
 					<Label Name="scrolledLabel">Scroll down and click</Label>
+				</StackPanel>
+			</ScrollViewer>
+			<ScrollViewer Width="240" Height="52" Margin="0,8,0,0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" PanningMode="HorizontalOnly">
+				<StackPanel Direction="Horizontal">
+					<Button>Item 1</Button>
+					<Button>Item 2</Button>
+					<Button>Item 3</Button>
+					<Button>Item 4</Button>
+					<Button>Item 5</Button>
+					<Button>Item 6</Button>
+					<Button>Item 7</Button>
+					<Button>Item 8</Button>
 				</StackPanel>
 			</ScrollViewer>
 		</StackPanel>

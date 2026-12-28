@@ -68,8 +68,11 @@ Priority: **P1** broken or misleading now, **P2** missing core feature, **P3** p
 
 ### Controls
 - [x] `ScrollViewer`: vertical offset, extent and viewport values, thumb dragging, redraw on wheel, touch panning
-- [ ] `ScrollViewer`: no horizontal scrolling, and `ScrollChanged` is never raised
-- [ ] `ScrollBar` is empty; `RangeBase` has no range coercion
+- [x] `ScrollViewer`: horizontal scrolling
+- [ ] `ScrollViewer`: `ScrollChanged` is never raised
+- [x] `ScrollBar`: thumb drawing and dragging, vertical and horizontal
+- [ ] `ScrollBar`: no track click paging, and `SmallChange`/`LargeChange` are unused
+- [ ] `RangeBase` has no range coercion
 - [x] `Border`: border drawing and `CornerRadius`
 - [ ] `TextBox`: `TextChanged` and `SelectionChanged` are never raised
 - [ ] `TextBox`: Home/End, Shift selection, word navigation, caret blink, hide caret when unfocused, scrolling

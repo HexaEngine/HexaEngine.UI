@@ -47,7 +47,7 @@
 
         public float VerticalOffset { get => GetValue(VerticalOffsetProperty); private set => SetValue(VerticalOffsetProperty, value); }
 
-        public static readonly DependencyProperty<ScrollBarVisibility> HorizontalScrollBarVisibilityProperty = DependencyProperty.Register<ScrollViewer, ScrollBarVisibility>(nameof(HorizontalScrollBarVisibility), false, new PropertyMetadata(ScrollBarVisibility.Hidden));
+        public static readonly DependencyProperty<ScrollBarVisibility> HorizontalScrollBarVisibilityProperty = DependencyProperty.Register<ScrollViewer, ScrollBarVisibility>(nameof(HorizontalScrollBarVisibility), false, new PropertyMetadata(ScrollBarVisibility.Disabled));
 
         public ScrollBarVisibility HorizontalScrollBarVisibility { get => GetValue(HorizontalScrollBarVisibilityProperty); set => SetValue(HorizontalScrollBarVisibilityProperty, value); }
 
@@ -95,23 +95,36 @@
 
         public event RoutedEventHandler<ScrollChangedEventArgs> ScrollChanged { add => AddHandler(ScrollChangedEvent, value); remove => RemoveHandler(ScrollChangedEvent, value); }
 
-        private const float ScrollBarWidth = 12;
-        private const float MinThumbHeight = 20;
         private const float WheelStep = 40;
         private const float PanThreshold = 8;
-        private long? thumbFinger;
+        private readonly ScrollBar verticalScrollBar = new();
+        private readonly ScrollBar horizontalScrollBar = new();
         private long? panFinger;
-        private float panDistance;
+        private Vector2 panDistance;
         private bool isPanning;
 
-        private bool CanPan => PanningMode is PanningMode.VerticalOnly or PanningMode.VerticalFirst or PanningMode.Both && ScrollableHeight > 0;
+        private bool CanPanHorizontally => PanningMode is PanningMode.HorizontalOnly or PanningMode.HorizontalFirst or PanningMode.VerticalFirst or PanningMode.Both && ScrollableWidth > 0;
 
-        private bool IsScrollBarShown => VerticalScrollBarVisibility switch
+        private bool CanPanVertically => PanningMode is PanningMode.VerticalOnly or PanningMode.HorizontalFirst or PanningMode.VerticalFirst or PanningMode.Both && ScrollableHeight > 0;
+
+        private bool CanPan => CanPanHorizontally || CanPanVertically;
+
+        private bool HasCorner => verticalScrollBar.ActualWidth > 0 && horizontalScrollBar.ActualHeight > 0;
+
+        public ScrollViewer()
         {
-            ScrollBarVisibility.Visible => true,
-            ScrollBarVisibility.Auto => ScrollableHeight > 0,
-            _ => false,
-        };
+            horizontalScrollBar.Orientation = Orientation.Horizontal;
+        }
+
+        private static bool IsScrollBarShown(ScrollBarVisibility visibility, float extent, float viewport)
+        {
+            return visibility switch
+            {
+                ScrollBarVisibility.Visible => true,
+                ScrollBarVisibility.Auto => extent > viewport,
+                _ => false,
+            };
+        }
 
         // The area inside the border, which holds the content and the scroll bar.
         private static Vector2 InnerSize(Vector2 size, Thickness border)
@@ -119,148 +132,222 @@
             return Vector2.Max(size - border.Size, Vector2.Zero);
         }
 
+        public override void Initialize()
+        {
+            base.Initialize();
+
+            // Added after the content, so the bars are the topmost children for hit testing.
+            if (verticalScrollBar.VisualParent == null)
+            {
+                AddVisualChild(verticalScrollBar);
+                AddVisualChild(horizontalScrollBar);
+            }
+
+            verticalScrollBar.Initialize();
+            horizontalScrollBar.Initialize();
+        }
+
+        internal override void Uninitialize()
+        {
+            verticalScrollBar.Uninitialize();
+            horizontalScrollBar.Uninitialize();
+            base.Uninitialize();
+        }
+
         protected override Vector2 MeasureOverride(Vector2 availableSize)
         {
-            if (Content is not UIElement element || VerticalScrollBarVisibility == ScrollBarVisibility.Disabled)
+            var verticalVisibility = VerticalScrollBarVisibility;
+            var horizontalVisibility = HorizontalScrollBarVisibility;
+            bool vertical = verticalVisibility != ScrollBarVisibility.Disabled;
+            bool horizontal = horizontalVisibility != ScrollBarVisibility.Disabled;
+
+            if (Content is not UIElement element || !vertical && !horizontal)
             {
                 return base.MeasureOverride(availableSize);
             }
 
             var borderSize = BorderThickness.Size;
             var innerSize = availableSize - borderSize;
-            if (VerticalScrollBarVisibility is ScrollBarVisibility.Visible or ScrollBarVisibility.Auto)
+
+            Vector2 reserved = default;
+            if (verticalVisibility is ScrollBarVisibility.Visible or ScrollBarVisibility.Auto)
             {
-                innerSize.X -= ScrollBarWidth;
+                reserved.X = ScrollBar.DefaultThickness;
             }
 
-            float height = element.VerticalAlignment == VerticalAlignment.Stretch ? innerSize.Y : float.MaxValue;
-            element.Measure(new(innerSize.X, height));
-
-            var desired = element.DesiredSize;
-            if (VerticalScrollBarVisibility is ScrollBarVisibility.Visible or ScrollBarVisibility.Auto)
+            if (horizontalVisibility == ScrollBarVisibility.Visible)
             {
-                desired.X += ScrollBarWidth;
+                reserved.Y = ScrollBar.DefaultThickness;
             }
 
-            return Vector2.Min(desired + borderSize, availableSize);
+            var desired = MeasureContent(element, innerSize - reserved, vertical, horizontal);
+
+            // An automatic horizontal bar only takes up height when the content is too wide.
+            if (horizontalVisibility == ScrollBarVisibility.Auto && desired.X > innerSize.X - reserved.X)
+            {
+                reserved.Y = ScrollBar.DefaultThickness;
+                desired = MeasureContent(element, innerSize - reserved, vertical, horizontal);
+            }
+
+            return Vector2.Min(desired + reserved + borderSize, availableSize);
+        }
+
+        private static Vector2 MeasureContent(UIElement element, Vector2 viewport, bool vertical, bool horizontal)
+        {
+            var size = viewport;
+            if (vertical && element.VerticalAlignment != VerticalAlignment.Stretch)
+            {
+                size.Y = float.MaxValue;
+            }
+
+            if (horizontal && element.HorizontalAlignment != HorizontalAlignment.Stretch)
+            {
+                size.X = float.MaxValue;
+            }
+
+            element.Measure(size);
+            return element.DesiredSize;
         }
 
         protected override Vector2 ArrangeOverwrite(Vector2 size)
         {
-            if (Content is not UIElement element)
-            {
-                return base.ArrangeOverwrite(size);
-            }
-
             Thickness border = BorderThickness;
             Vector2 inner = InnerSize(size, border);
 
-            var viewport = inner.Y;
-            float extent = VerticalScrollBarVisibility == ScrollBarVisibility.Disabled ? viewport : element.DesiredSize.Y;
-            var scrollable = MathF.Max(extent - viewport, 0);
-            var offset = Math.Clamp(VerticalOffset, 0, scrollable);
-
-            if (ViewportHeight != viewport)
+            if (Content is not UIElement element)
             {
-                ViewportHeight = viewport;
+                ArrangeScrollBars(border, inner, false, false);
+                return base.ArrangeOverwrite(size);
             }
 
-            if (ExtentHeight != extent)
+            var verticalVisibility = VerticalScrollBarVisibility;
+            var horizontalVisibility = HorizontalScrollBarVisibility;
+            var desired = element.DesiredSize;
+
+            // Each bar narrows the viewport of the other axis.
+            bool showVertical = IsScrollBarShown(verticalVisibility, desired.Y, inner.Y);
+            var viewportWidth = inner.X;
+            if (showVertical)
             {
-                ExtentHeight = extent;
+                viewportWidth -= ScrollBar.DefaultThickness;
             }
 
-            if (ScrollableHeight != scrollable)
+            bool showHorizontal = IsScrollBarShown(horizontalVisibility, desired.X, viewportWidth);
+            var viewportHeight = inner.Y;
+            if (showHorizontal)
             {
-                ScrollableHeight = scrollable;
+                viewportHeight -= ScrollBar.DefaultThickness;
             }
 
-            if (VerticalOffset != offset)
+            if (showHorizontal && !showVertical && IsScrollBarShown(verticalVisibility, desired.Y, viewportHeight))
             {
-                VerticalOffset = offset;
+                showVertical = true;
+                viewportWidth -= ScrollBar.DefaultThickness;
             }
 
-
-            var width = inner.X;
-            if (IsScrollBarShown)
+            Vector2 viewport = Vector2.Max(new(viewportWidth, viewportHeight), Vector2.Zero);
+            Vector2 extent = viewport;
+            if (verticalVisibility != ScrollBarVisibility.Disabled)
             {
-                width = MathF.Max(width - ScrollBarWidth, 0);
+                extent.Y = desired.Y;
             }
 
-            Vector2 origin = BaseOffset.Translation + new Vector2(border.Left, border.Top - offset);
-            element.Arrange(new(origin, new Vector2(width, MathF.Max(extent, viewport))));
+            if (horizontalVisibility != ScrollBarVisibility.Disabled)
+            {
+                extent.X = desired.X;
+            }
+
+            Vector2 scrollable = Vector2.Max(extent - viewport, Vector2.Zero);
+            Vector2 offset = Vector2.Clamp(new(HorizontalOffset, VerticalOffset), Vector2.Zero, scrollable);
+
+            ViewportWidth = viewport.X;
+            ViewportHeight = viewport.Y;
+            ExtentWidth = extent.X;
+            ExtentHeight = extent.Y;
+            ScrollableWidth = scrollable.X;
+            ScrollableHeight = scrollable.Y;
+            HorizontalOffset = offset.X;
+            VerticalOffset = offset.Y;
+
+            verticalScrollBar.Maximum = scrollable.Y;
+            verticalScrollBar.ViewportSize = viewport.Y;
+            verticalScrollBar.Value = offset.Y;
+            horizontalScrollBar.Maximum = scrollable.X;
+            horizontalScrollBar.ViewportSize = viewport.X;
+            horizontalScrollBar.Value = offset.X;
+
+            ArrangeScrollBars(border, inner, showVertical, showHorizontal);
+
+            Vector2 origin = BaseOffset.Translation + new Vector2(border.Left, border.Top) - offset;
+            element.Arrange(new(origin, Vector2.Max(extent, viewport)));
 
             return size;
         }
 
+        private void ArrangeScrollBars(Thickness border, Vector2 inner, bool showVertical, bool showHorizontal)
+        {
+            Vector2 corner = default;
+            if (showVertical && showHorizontal)
+            {
+                corner = new(ScrollBar.DefaultThickness);
+            }
+
+            Vector2 verticalSize = default;
+            if (showVertical)
+            {
+                verticalSize = new(ScrollBar.DefaultThickness, inner.Y - corner.Y);
+            }
+
+            Vector2 horizontalSize = default;
+            if (showHorizontal)
+            {
+                horizontalSize = new(inner.X - corner.X, ScrollBar.DefaultThickness);
+            }
+
+            Vector2 origin = BaseOffset.Translation + new Vector2(border.Left, border.Top);
+            ArrangeScrollBar(verticalScrollBar, origin + new Vector2(inner.X - verticalSize.X, 0), verticalSize);
+            ArrangeScrollBar(horizontalScrollBar, origin + new Vector2(0, inner.Y - horizontalSize.Y), horizontalSize);
+        }
+
+        private static void ArrangeScrollBar(ScrollBar bar, Vector2 origin, Vector2 size)
+        {
+            bar.Measure(size);
+            bar.Arrange(new(origin, size));
+        }
+
         protected override void OnMouseWheel(MouseWheelEventArgs args)
         {
-            ScrollTo(VerticalOffset - args.Wheel.Y * WheelStep);
-        }
+            var x = args.Wheel.X;
+            var y = args.Wheel.Y;
 
-        protected override void OnMouseDown(MouseButtonEventArgs args)
-        {
-            base.OnMouseDown(args);
-
-            if (args.Button == MouseButton.Left && IsOverThumb(args.Position))
+            // Shift turns the wheel sideways, as does content that only scrolls that way.
+            if (ScrollableHeight == 0 || Keyboard.IsDown(Key.LShift) || Keyboard.IsDown(Key.RShift))
             {
-                CaptureMouse();
-            }
-        }
-
-        private bool IsOverThumb(Vector2 point)
-        {
-            if (!IsScrollBarShown)
-            {
-                return false;
+                x -= y;
+                y = 0;
             }
 
-            Thickness border = BorderThickness;
-            var position = point - BaseOffset.Translation - new Vector2(border.Left, border.Top);
-            float right = InnerSize(new(ActualWidth, ActualHeight), border).X;
-            GetThumb(out var thumbY, out var thumbHeight);
-            return position.X >= right - ScrollBarWidth && position.X <= right && position.Y >= thumbY && position.Y <= thumbY + thumbHeight;
-        }
-
-        private void DragThumb(float delta)
-        {
-            GetThumb(out _, out var thumbHeight);
-            var travel = InnerSize(new(ActualWidth, ActualHeight), BorderThickness).Y - thumbHeight;
-            if (travel > 0)
-            {
-                ScrollTo(VerticalOffset + delta * ScrollableHeight / travel);
-            }
-        }
-
-        protected override void OnTouchDown(TouchEventArgs args)
-        {
-            base.OnTouchDown(args);
-
-            var position = GetTouchPosition(args.X, args.Y);
-            if (IsOverThumb(position))
-            {
-                thumbFinger = args.FingerId;
-            }
+            ScrollTo(HorizontalOffset + x * WheelStep, VerticalOffset - y * WheelStep);
         }
 
         protected override void OnTouchMove(TouchMoveEventArgs args)
         {
             base.OnTouchMove(args);
 
-            var delta = GetTouchPosition(args.Dx, args.Dy);
-            if (thumbFinger == args.FingerId)
+            if (!CanPan)
             {
-                DragThumb(delta.Y);
                 return;
             }
 
-            if (CanPan && !IsDragOwnedByChild(args.Source))
+            var delta = GetTouchPosition(args.Dx, args.Dy);
+            bool sideways = MathF.Abs(delta.X) > MathF.Abs(delta.Y);
+            if (!IsDragOwnedByChild(args.Source, args.FingerId, sideways))
             {
-                Pan(args.FingerId, delta.Y);
+                Pan(args.FingerId, delta);
             }
         }
 
-        private bool IsDragOwnedByChild(object? source)
+        private bool IsDragOwnedByChild(object? source, long fingerId, bool sideways)
         {
             var current = source as DependencyObject;
             while (current != null && current != this)
@@ -270,7 +357,12 @@
                     return true;
                 }
 
-                if (current is ScrollViewer viewer && viewer.CanPan)
+                if (current is ScrollBar bar && bar.IsDraggedBy(fingerId))
+                {
+                    return true;
+                }
+
+                if (current is ScrollViewer viewer && viewer.OwnsDrag(fingerId, sideways))
                 {
                     return true;
                 }
@@ -281,19 +373,39 @@
             return false;
         }
 
-        private void Pan(long fingerId, float delta)
+        private bool OwnsDrag(long fingerId, bool sideways)
+        {
+            if (panFinger == fingerId && isPanning)
+            {
+                return true;
+            }
+
+            return sideways ? CanPanHorizontally : CanPanVertically;
+        }
+
+        private void Pan(long fingerId, Vector2 delta)
         {
             if (panFinger != fingerId)
             {
                 panFinger = fingerId;
-                panDistance = 0;
+                panDistance = default;
                 isPanning = false;
+            }
+
+            if (!CanPanHorizontally)
+            {
+                delta.X = 0;
+            }
+
+            if (!CanPanVertically)
+            {
+                delta.Y = 0;
             }
 
             if (!isPanning)
             {
                 panDistance += delta;
-                if (MathF.Abs(panDistance) < PanThreshold)
+                if (panDistance.Length() < PanThreshold)
                 {
                     return;
                 }
@@ -303,7 +415,8 @@
                 CaptureTouch(fingerId);
             }
 
-            ScrollTo(VerticalOffset - delta * PanningRatio);
+            Vector2 scroll = delta * PanningRatio;
+            ScrollTo(HorizontalOffset - scroll.X, VerticalOffset - scroll.Y);
         }
 
         private void CaptureTouch(long fingerId)
@@ -325,63 +438,37 @@
         {
             base.OnTouchUp(args);
 
-            if (thumbFinger == args.FingerId)
-            {
-                thumbFinger = null;
-            }
-
             if (panFinger == args.FingerId)
             {
                 panFinger = null;
             }
         }
 
-        protected override void OnMouseMove(MouseMoveEventArgs args)
+        private void ScrollTo(float horizontal, float vertical)
         {
-            base.OnMouseMove(args);
-
-            if (IsMouseCaptured)
+            horizontal = Math.Clamp(horizontal, 0, ScrollableWidth);
+            vertical = Math.Clamp(vertical, 0, ScrollableHeight);
+            if (horizontal != HorizontalOffset || vertical != VerticalOffset)
             {
-                DragThumb(args.RelY);
-            }
-        }
-
-        protected override void OnMouseUp(MouseButtonEventArgs args)
-        {
-            base.OnMouseUp(args);
-
-            if (args.Button == MouseButton.Left)
-            {
-                ReleaseMouseCapture();
-            }
-        }
-
-        private void ScrollTo(float value)
-        {
-            var offset = Math.Clamp(value, 0, ScrollableHeight);
-            if (offset != VerticalOffset)
-            {
-                VerticalOffset = offset;
+                HorizontalOffset = horizontal;
+                VerticalOffset = vertical;
                 InvalidateArrange();
             }
         }
 
-        private void GetThumb(out float thumbY, out float thumbHeight)
+        internal void OnScrollBarValueChanged(ScrollBar bar)
         {
-            var trackHeight = InnerSize(new(ActualWidth, ActualHeight), BorderThickness).Y;
-            var scrollable = ScrollableHeight;
-
-            thumbHeight = trackHeight;
-            thumbY = 0;
-            if (scrollable > 0)
+            if (bar == verticalScrollBar)
             {
-                var proportional = trackHeight * ViewportHeight / ExtentHeight;
-                thumbHeight = MathF.Min(MathF.Max(proportional, MinThumbHeight), trackHeight);
-                thumbY = (trackHeight - thumbHeight) * VerticalOffset / scrollable;
+                ScrollTo(HorizontalOffset, bar.Value);
+            }
+            else if (bar == horizontalScrollBar)
+            {
+                ScrollTo(bar.Value, VerticalOffset);
             }
         }
 
-        protected internal override bool PaintsContent => IsScrollBarShown || base.PaintsContent;
+        protected internal override bool PaintsContent => HasCorner || base.PaintsContent;
 
         protected override void OnRender(UICommandList commandList)
         {
@@ -394,17 +481,13 @@
             base.OnRender(commandList);
             commandList.PopClipRect();
 
-            if (!IsScrollBarShown)
+            verticalScrollBar.Render(commandList);
+            horizontalScrollBar.Render(commandList);
+
+            if (HasCorner)
             {
-                return;
+                commandList.FillRect(inner - new Vector2(ScrollBar.DefaultThickness), inner, Brushes.LightGray);
             }
-
-            GetThumb(out var thumbY, out var thumbHeight);
-            var trackHeight = inner.Y;
-            float x = inner.X - ScrollBarWidth;
-
-            commandList.FillRect(new Vector2(x, 0), new Vector2(x + ScrollBarWidth, trackHeight), Brushes.LightGray);
-            commandList.FillRect(new Vector2(x, thumbY), new Vector2(x + ScrollBarWidth, thumbY + thumbHeight), Brushes.DarkGray);
         }
     }
 }
