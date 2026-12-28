@@ -11,6 +11,7 @@
     {
         internal const float DefaultThickness = 12;
         private const float MinThumbLength = 20;
+        private const float ArrowSize = 3;
         private long? thumbFinger;
 
         public static readonly DependencyProperty<float> ViewportSizeProperty = DependencyProperty.Register<ScrollBar, float>(nameof(ViewportSize), false, new FrameworkMetadata(0f) { AffectsRender = true });
@@ -23,7 +24,11 @@
 
         private bool IsHorizontal => Orientation == Orientation.Horizontal;
 
-        private float TrackLength => IsHorizontal ? ActualWidth : ActualHeight;
+        private float Length => IsHorizontal ? ActualWidth : ActualHeight;
+
+        private float ButtonLength => Length >= DefaultThickness * 3 ? DefaultThickness : 0;
+
+        private float TrackLength => Length - ButtonLength * 2;
 
         public ScrollBar()
         {
@@ -64,29 +69,54 @@
             var range = Maximum - Minimum;
 
             thumbLength = trackLength;
-            thumbStart = 0;
+            thumbStart = ButtonLength;
             if (range > 0)
             {
                 var proportional = trackLength * ViewportSize / (range + ViewportSize);
                 thumbLength = MathF.Min(MathF.Max(proportional, MinThumbLength), trackLength);
-                thumbStart = (trackLength - thumbLength) * (Value - Minimum) / range;
+                thumbStart += (trackLength - thumbLength) * (Value - Minimum) / range;
             }
         }
 
-        private bool IsOverThumb(Vector2 point)
+        private bool Contains(Vector2 point)
         {
             var position = point - BaseOffset.Translation;
-            var along = position.Y;
-            var across = position.X;
-            var thickness = ActualWidth;
-            if (IsHorizontal)
+            return position.X >= 0 && position.X <= ActualWidth && position.Y >= 0 && position.Y <= ActualHeight;
+        }
+
+        private bool Press(Vector2 point)
+        {
+            var position = point - BaseOffset.Translation;
+            var along = IsHorizontal ? position.X : position.Y;
+
+            if (along < ButtonLength)
             {
-                (along, across) = (across, along);
-                thickness = ActualHeight;
+                ChangeValue(-SmallChange);
+                return false;
+            }
+
+            if (along > Length - ButtonLength)
+            {
+                ChangeValue(SmallChange);
+                return false;
             }
 
             GetThumb(out var thumbStart, out var thumbLength);
-            return across >= 0 && across <= thickness && along >= thumbStart && along <= thumbStart + thumbLength;
+            if (along < thumbStart)
+            {
+                ChangeValue(-LargeChange);
+            }
+            else if (along > thumbStart + thumbLength)
+            {
+                ChangeValue(LargeChange);
+            }
+
+            return true;
+        }
+
+        private void ChangeValue(float change)
+        {
+            Value = MathF.Max(Minimum, MathF.Min(Value + change, Maximum));
         }
 
         private void DragThumb(Vector2 delta)
@@ -96,7 +126,7 @@
             if (travel > 0)
             {
                 var distance = IsHorizontal ? delta.X : delta.Y;
-                Value = Math.Clamp(Value + distance * (Maximum - Minimum) / travel, Minimum, Maximum);
+                ChangeValue(distance * (Maximum - Minimum) / travel);
             }
         }
 
@@ -112,7 +142,7 @@
         {
             base.OnMouseDown(args);
 
-            if (args.Button == MouseButton.Left && IsOverThumb(args.Position))
+            if (args.Button == MouseButton.Left && Contains(args.Position) && Press(args.Position))
             {
                 CaptureMouse();
             }
@@ -143,7 +173,7 @@
             base.OnTouchDown(args);
 
             var position = GetTouchPosition(args.X, args.Y);
-            if (IsOverThumb(position))
+            if (Contains(position) && Press(position))
             {
                 thumbFinger = args.FingerId;
             }
@@ -187,6 +217,30 @@
 
             commandList.FillRect(Vector2.Zero, size, Brushes.LightGray);
             commandList.FillRect(thumbMin, thumbMax, Brushes.DarkGray);
+
+            var button = ButtonLength;
+            if (button > 0)
+            {
+                var axis = Vector2.UnitY;
+                if (IsHorizontal)
+                {
+                    axis = Vector2.UnitX;
+                }
+
+                Vector2 half = new(button * 0.5f);
+                DrawArrow(commandList, half, -axis);
+                DrawArrow(commandList, size - half, axis);
+            }
+        }
+
+        private static unsafe void DrawArrow(UICommandList commandList, Vector2 center, Vector2 direction)
+        {
+            Vector2 side = new(-direction.Y, direction.X);
+            Vector2* points = stackalloc Vector2[3];
+            points[0] = center + direction * ArrowSize;
+            points[1] = center - direction * ArrowSize + side * ArrowSize;
+            points[2] = center - direction * ArrowSize - side * ArrowSize;
+            commandList.FillConvexPath(points, 3, Brushes.Black, uint.MaxValue);
         }
     }
 }

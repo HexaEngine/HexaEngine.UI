@@ -97,6 +97,7 @@
 
         private const float WheelStep = 40;
         private const float PanThreshold = 8;
+        private readonly ScrollChangedEventArgs scrollChangedArgs = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         private readonly ScrollBar verticalScrollBar = new();
         private readonly ScrollBar horizontalScrollBar = new();
         private long? panFinger;
@@ -260,6 +261,10 @@
             Vector2 scrollable = Vector2.Max(extent - viewport, Vector2.Zero);
             Vector2 offset = Vector2.Clamp(new(HorizontalOffset, VerticalOffset), Vector2.Zero, scrollable);
 
+            Vector2 oldExtent = new(ExtentWidth, ExtentHeight);
+            Vector2 oldViewport = new(ViewportWidth, ViewportHeight);
+            Vector2 oldOffset = new(HorizontalOffset, VerticalOffset);
+
             ViewportWidth = viewport.X;
             ViewportHeight = viewport.Y;
             ExtentWidth = extent.X;
@@ -271,15 +276,21 @@
 
             verticalScrollBar.Maximum = scrollable.Y;
             verticalScrollBar.ViewportSize = viewport.Y;
+            verticalScrollBar.SmallChange = WheelStep;
+            verticalScrollBar.LargeChange = viewport.Y;
             verticalScrollBar.Value = offset.Y;
             horizontalScrollBar.Maximum = scrollable.X;
             horizontalScrollBar.ViewportSize = viewport.X;
+            horizontalScrollBar.SmallChange = WheelStep;
+            horizontalScrollBar.LargeChange = viewport.X;
             horizontalScrollBar.Value = offset.X;
 
             ArrangeScrollBars(border, inner, showVertical, showHorizontal);
 
             Vector2 origin = BaseOffset.Translation + new Vector2(border.Left, border.Top) - offset;
             element.Arrange(new(origin, Vector2.Max(extent, viewport)));
+
+            RaiseScrollChanged(oldExtent, oldViewport, oldOffset);
 
             return size;
         }
@@ -450,10 +461,40 @@
             vertical = Math.Clamp(vertical, 0, ScrollableHeight);
             if (horizontal != HorizontalOffset || vertical != VerticalOffset)
             {
+                Vector2 oldOffset = new(HorizontalOffset, VerticalOffset);
                 HorizontalOffset = horizontal;
                 VerticalOffset = vertical;
                 InvalidateArrange();
+                RaiseScrollChanged(new(ExtentWidth, ExtentHeight), new(ViewportWidth, ViewportHeight), oldOffset);
             }
+        }
+
+        private void RaiseScrollChanged(Vector2 oldExtent, Vector2 oldViewport, Vector2 oldOffset)
+        {
+            Vector2 extent = new(ExtentWidth, ExtentHeight);
+            Vector2 viewport = new(ViewportWidth, ViewportHeight);
+            Vector2 offset = new(HorizontalOffset, VerticalOffset);
+            if (extent == oldExtent && viewport == oldViewport && offset == oldOffset)
+            {
+                return;
+            }
+
+            var args = scrollChangedArgs;
+            args.ExtentWidth = extent.X;
+            args.ExtentHeight = extent.Y;
+            args.ExtentWidthChange = extent.X - oldExtent.X;
+            args.ExtentHeightChange = extent.Y - oldExtent.Y;
+            args.ViewportWidth = viewport.X;
+            args.ViewportHeight = viewport.Y;
+            args.ViewportWidthChange = viewport.X - oldViewport.X;
+            args.ViewportHeightChange = viewport.Y - oldViewport.Y;
+            args.HorizontalOffset = offset.X;
+            args.VerticalOffset = offset.Y;
+            args.HorizontalChange = offset.X - oldOffset.X;
+            args.VerticalChange = offset.Y - oldOffset.Y;
+            args.RoutedEvent = ScrollChangedEvent;
+            args.Handled = false;
+            RaiseEvent(args);
         }
 
         internal void OnScrollBarValueChanged(ScrollBar bar)

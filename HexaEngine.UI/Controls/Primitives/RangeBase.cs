@@ -23,7 +23,7 @@
 
         public static readonly DependencyProperty<float> ValueProperty = DependencyProperty.Register<RangeBase, float>(nameof(Value), false, new FrameworkMetadata(1f, ValueChanged) { AffectsRender = true });
 
-        public float Value { get => GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
+        public float Value { get => MathF.Max(Minimum, MathF.Min(GetValue(ValueProperty), Maximum)); set => SetValue(ValueProperty, value); }
 
         private static void ValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {

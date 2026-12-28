@@ -20,28 +20,28 @@
             ViewportWidthChange = viewportWidthChange;
         }
 
-        public float ExtentHeight { get; }
+        public float ExtentHeight { get; internal set; }
 
-        public float ExtentHeightChange { get; }
+        public float ExtentHeightChange { get; internal set; }
 
-        public float ExtentWidth { get; }
+        public float ExtentWidth { get; internal set; }
 
-        public float ExtentWidthChange { get; }
+        public float ExtentWidthChange { get; internal set; }
 
-        public float HorizontalChange { get; }
+        public float HorizontalChange { get; internal set; }
 
-        public float HorizontalOffset { get; }
+        public float HorizontalOffset { get; internal set; }
 
-        public float VerticalChange { get; }
+        public float VerticalChange { get; internal set; }
 
-        public float VerticalOffset { get; }
+        public float VerticalOffset { get; internal set; }
 
-        public float ViewportHeight { get; }
+        public float ViewportHeight { get; internal set; }
 
-        public float ViewportHeightChange { get; }
+        public float ViewportHeightChange { get; internal set; }
 
-        public float ViewportWidth { get; }
+        public float ViewportWidth { get; internal set; }
 
-        public float ViewportWidthChange { get; }
+        public float ViewportWidthChange { get; internal set; }
     }
 }
