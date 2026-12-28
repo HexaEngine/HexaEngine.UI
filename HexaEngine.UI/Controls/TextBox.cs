@@ -140,7 +140,7 @@
             }
             else
             {
-                newText = Text!.Insert(cursorPosition, text);
+                newText = oldText.Insert(cursorPosition, text);
             }
             cursorPosition += text.Length;
             OnPostEdit(newText);

@@ -142,22 +142,9 @@ namespace HexaEngine.UI.Graphics
                 return;
             }
 
-            const int segments = 32;
-            const float step = MathF.PI * 2 / segments;
-
-            Vector2* controlPoints = stackalloc Vector2[segments];
-
-            Vector2 p0 = new(left + radius.X, bottom - radius.Y); // bottom left corner
-            Vector2 p1 = new(left + radius.X, top + radius.Y); // top left corner
-            Vector2 p2 = new(right - radius.X, top + radius.Y); // top right corner
-            Vector2 p3 = new(right - radius.X, bottom - radius.Y); // bottom right corner
-
-            DrawArcInternal(controlPoints, p3, radius, segments / 4, 0, 0, step);
-            DrawArcInternal(controlPoints, p0, radius, segments / 4, 8, 8, step);
-            DrawArcInternal(controlPoints, p1, radius, segments / 4, 16, 16, step);
-            DrawArcInternal(controlPoints, p2, radius, segments / 4, 24, 24, step);
-
-            list.DrawPath(controlPoints, segments, brush, thickness, tint, true);
+            Vector2* controlPoints = stackalloc Vector2[RoundedPointCount];
+            int count = BuildRoundedPath(controlPoints, new(left, top), new(right, bottom), radius, radius, radius, radius);
+            list.DrawPath(controlPoints, count, brush, thickness, tint, true);
         }
 
         public static void FillRoundedRect(this UICommandList list, Vector2 origin, Vector2 size, Vector2 radius, Brush brush, uint tint = uint.MaxValue)
@@ -172,58 +159,144 @@ namespace HexaEngine.UI.Graphics
 
         public static unsafe void FillRoundedRect(this UICommandList list, float top, float bottom, float left, float right, Vector2 radius, Brush brush, uint tint = uint.MaxValue)
         {
-            const int segments = 32;
-            const float step = MathF.PI * 2 / segments;
-
-            Vector2* controlPoints = stackalloc Vector2[segments];
-
-            Vector2 p0 = new(left + radius.X, bottom - radius.Y); // bottom left corner
-            Vector2 p1 = new(left + radius.X, top + radius.Y); // top left corner
-            Vector2 p2 = new(right - radius.X, top + radius.Y); // top right corner
-            Vector2 p3 = new(right - radius.X, bottom - radius.Y); // bottom right corner
-
-            DrawArcInternal(controlPoints, p3, radius, segments / 4, 0, 0, step);
-            DrawArcInternal(controlPoints, p0, radius, segments / 4, 8, 8, step);
-            DrawArcInternal(controlPoints, p1, radius, segments / 4, 16, 16, step);
-            DrawArcInternal(controlPoints, p2, radius, segments / 4, 24, 24, step);
-
-            list.FillConvexPath(controlPoints, segments, brush, tint);
+            Vector2* controlPoints = stackalloc Vector2[RoundedPointCount];
+            int count = BuildRoundedPath(controlPoints, new(left, top), new(right, bottom), radius, radius, radius, radius);
+            list.FillConvexPath(controlPoints, count, brush, tint);
         }
 
         public static unsafe void FillRoundedRect(this UICommandList list, float top, float bottom, float left, float right, CornerRadius radius, Brush brush, uint tint = uint.MaxValue)
         {
-            const int segments = 32;
-            const float step = MathF.PI * 2 / segments;
-
-            Vector2* controlPoints = stackalloc Vector2[segments];
-
-            float radiusTopLeft = radius.TopLeft;
-            float radiusTopRight = radius.TopRight;
-            float radiusBottomRight = radius.BottomRight;
-            float radiusBottomLeft = radius.BottomLeft;
-
-            Vector2 p0 = new(left + radiusBottomLeft, bottom - radiusBottomLeft);     // bottom left corner
-            Vector2 p1 = new(left + radiusTopLeft, top + radiusTopLeft);              // top left corner
-            Vector2 p2 = new(right - radiusTopRight, top + radiusTopRight);           // top right corner
-            Vector2 p3 = new(right - radiusBottomRight, bottom - radiusBottomRight);  // bottom right corner
-
-            DrawArcInternal(controlPoints, p3, new Vector2(radiusBottomRight, radiusBottomRight), segments / 4, 0, 0, step);
-            DrawArcInternal(controlPoints, p0, new Vector2(radiusBottomLeft, radiusBottomLeft), segments / 4, 8, 8, step);
-            DrawArcInternal(controlPoints, p1, new Vector2(radiusTopLeft, radiusTopLeft), segments / 4, 16, 16, step);
-            DrawArcInternal(controlPoints, p2, new Vector2(radiusTopRight, radiusTopRight), segments / 4, 24, 24, step);
-
-            list.FillConvexPath(controlPoints, segments, brush, tint);
+            Vector2* controlPoints = stackalloc Vector2[RoundedPointCount];
+            int count = BuildRoundedPath(controlPoints, new(left, top), new(right, bottom), new(radius.TopLeft), new(radius.TopRight), new(radius.BottomRight), new(radius.BottomLeft));
+            list.FillConvexPath(controlPoints, count, brush, tint);
         }
 
-        private static unsafe void DrawArcInternal(Vector2* controlPoints, Vector2 center, Vector2 radius, int segments, int offset, int arcOffset, float step)
+        private const int CornerSegments = 8;
+        private const int CornerPointCount = CornerSegments + 1;
+        private const int RoundedPointCount = CornerPointCount * 4;
+
+        // The area inside a border of the given thickness.
+        internal static unsafe void FillBorderBackground(this UICommandList list, RectangleF bounds, Thickness thickness, CornerRadius radius, Brush brush)
         {
-            for (int i = 0; i < segments; i++)
+            Vector2 min = new(bounds.Left + thickness.Left, bounds.Top + thickness.Top);
+            Vector2 max = new(bounds.Right - thickness.Right, bounds.Bottom - thickness.Bottom);
+            if (max.X <= min.X || max.Y <= min.Y)
             {
-                float angle = (i + arcOffset) * step;
-                var x = center.X + MathF.Cos(angle) * radius.X;
-                var y = center.Y + MathF.Sin(angle) * radius.Y;
-                controlPoints[i + offset] = new Vector2(x, y);
+                return;
             }
+
+            Vector2* controlPoints = stackalloc Vector2[RoundedPointCount];
+            int count = BuildRoundedPath(controlPoints, min, max,
+                InnerRadius(radius.TopLeft, thickness.Left, thickness.Top),
+                InnerRadius(radius.TopRight, thickness.Right, thickness.Top),
+                InnerRadius(radius.BottomRight, thickness.Right, thickness.Bottom),
+                InnerRadius(radius.BottomLeft, thickness.Left, thickness.Bottom));
+            list.FillConvexPath(controlPoints, count, brush, uint.MaxValue);
+        }
+
+        // The ring between the outer edge and the background, each side can have its own thickness.
+        internal static unsafe void FillBorder(this UICommandList list, RectangleF bounds, Thickness thickness, CornerRadius radius, Brush brush)
+        {
+            Vector2 min = new(bounds.Left, bounds.Top);
+            Vector2 max = new(bounds.Right, bounds.Bottom);
+            Vector2 innerMin = Vector2.Min(min + new Vector2(thickness.Left, thickness.Top), max);
+            Vector2 innerMax = Vector2.Max(max - new Vector2(thickness.Right, thickness.Bottom), innerMin);
+
+            Vector2* outer = stackalloc Vector2[RoundedPointCount];
+            Vector2* inner = stackalloc Vector2[RoundedPointCount];
+
+            // Every corner keeps all of its points, so that both outlines match up.
+            BuildCorners(outer, min, max, new(radius.TopLeft), new(radius.TopRight), new(radius.BottomRight), new(radius.BottomLeft));
+            BuildCorners(inner, innerMin, innerMax,
+                InnerRadius(radius.TopLeft, thickness.Left, thickness.Top),
+                InnerRadius(radius.TopRight, thickness.Right, thickness.Top),
+                InnerRadius(radius.BottomRight, thickness.Right, thickness.Bottom),
+                InnerRadius(radius.BottomLeft, thickness.Left, thickness.Bottom));
+
+            const int verticesPerPoint = 4;
+            uint solid = uint.MaxValue;
+            uint clear = solid & ~COL32_A_MASK;
+            list.PrimReserve(RoundedPointCount * 18, RoundedPointCount * verticesPerPoint);
+
+            for (int i = 0; i < RoundedPointCount; i++)
+            {
+                int corner = i / CornerPointCount;
+                float angle = (corner + (i % CornerPointCount) / (float)CornerSegments) * MathF.PI * 0.5f;
+                Vector2 normal = new(MathF.Cos(angle), MathF.Sin(angle));
+
+                // Sides without thickness get no fringe either.
+                float width = MathF.Max(Vector2.Dot(outer[i] - inner[i], normal), 0);
+                Vector2 fringe = normal * MathF.Min(width, AntiAliasSize) * 0.5f;
+
+                list.AddVertex(new(outer[i] + fringe, Vector2.Zero, clear));
+                list.AddVertex(new(outer[i] - fringe, Vector2.Zero, solid));
+                list.AddVertex(new(inner[i] + fringe, Vector2.Zero, solid));
+                list.AddVertex(new(inner[i] - fringe, Vector2.Zero, clear));
+            }
+
+            for (int i = 0; i < RoundedPointCount; i++)
+            {
+                uint current = (uint)(i * verticesPerPoint);
+                uint next = (uint)((i + 1) % RoundedPointCount * verticesPerPoint);
+                for (uint band = 0; band < verticesPerPoint - 1; band++)
+                {
+                    list.AddFace(current + band, next + band, next + band + 1);
+                    list.AddFace(current + band, next + band + 1, current + band + 1);
+                }
+            }
+
+            list.RecordDraw(UICommandType.DrawPrimitive, brush);
+        }
+
+        private static Vector2 InnerRadius(float radius, float horizontal, float vertical)
+        {
+            return new(MathF.Max(radius - horizontal, 0), MathF.Max(radius - vertical, 0));
+        }
+
+        // Clockwise, starting at the bottom right corner.
+        private static unsafe void BuildCorners(Vector2* points, Vector2 min, Vector2 max, Vector2 topLeft, Vector2 topRight, Vector2 bottomRight, Vector2 bottomLeft)
+        {
+            Vector2 limit = Vector2.Max((max - min) * 0.5f, Vector2.Zero);
+            topLeft = Vector2.Clamp(topLeft, Vector2.Zero, limit);
+            topRight = Vector2.Clamp(topRight, Vector2.Zero, limit);
+            bottomRight = Vector2.Clamp(bottomRight, Vector2.Zero, limit);
+            bottomLeft = Vector2.Clamp(bottomLeft, Vector2.Zero, limit);
+
+            BuildCorner(points, max - bottomRight, bottomRight, 0);
+            BuildCorner(points + CornerPointCount, new(min.X + bottomLeft.X, max.Y - bottomLeft.Y), bottomLeft, 1);
+            BuildCorner(points + CornerPointCount * 2, min + topLeft, topLeft, 2);
+            BuildCorner(points + CornerPointCount * 3, new(max.X - topRight.X, min.Y + topRight.Y), topRight, 3);
+        }
+
+        private static unsafe void BuildCorner(Vector2* points, Vector2 center, Vector2 radius, int quadrant)
+        {
+            for (int i = 0; i < CornerPointCount; i++)
+            {
+                float angle = (quadrant + i / (float)CornerSegments) * MathF.PI * 0.5f;
+                points[i] = center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
+            }
+        }
+
+        // Like BuildCorners without repeated points, which would break the edge normals.
+        private static unsafe int BuildRoundedPath(Vector2* points, Vector2 min, Vector2 max, Vector2 topLeft, Vector2 topRight, Vector2 bottomRight, Vector2 bottomLeft)
+        {
+            BuildCorners(points, min, max, topLeft, topRight, bottomRight, bottomLeft);
+
+            int count = 0;
+            for (int i = 0; i < RoundedPointCount; i++)
+            {
+                if (count == 0 || Vector2.DistanceSquared(points[count - 1], points[i]) > 0.0001f)
+                {
+                    points[count++] = points[i];
+                }
+            }
+
+            if (count > 1 && Vector2.DistanceSquared(points[count - 1], points[0]) <= 0.0001f)
+            {
+                count--;
+            }
+
+            return count;
         }
 
         public static unsafe void DrawLine(this UICommandList builder, Vector2 start, Vector2 end, Brush brush, float thickness, uint tint = uint.MaxValue)

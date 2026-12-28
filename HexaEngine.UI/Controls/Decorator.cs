@@ -1,6 +1,7 @@
 ﻿namespace HexaEngine.UI.Controls
 {
     using Hexa.NET.Mathematics;
+    using HexaEngine.UI.Graphics;
     using HexaEngine.UI.Markup;
     using System.Numerics;
 
@@ -66,20 +67,31 @@
             base.Uninitialize();
         }
 
+        // The space between the bounds of the decorator and its child.
+        private protected virtual Thickness Inset => Padding;
+
+        protected internal override bool PaintsContent => false;
+
         protected override Vector2 MeasureOverride(Vector2 availableSize)
         {
+            Thickness inset = Inset;
             if (Child != null)
             {
-                Child.Measure(availableSize.Deflate(Padding));
-                return Child.DesiredSize;
+                Child.Measure(availableSize.Deflate(inset));
+                return Child.DesiredSize.Inflate(inset);
             }
-            return default;
+            return inset.Size;
         }
 
         protected override Vector2 ArrangeOverwrite(Vector2 size)
         {
-            Child?.Arrange(new RectangleF(default, size).Deflate(Padding));
+            Child?.Arrange(new RectangleF(BaseOffset.Translation, size).Deflate(Inset));
             return size;
+        }
+
+        protected override void OnRender(UICommandList commandList)
+        {
+            Child?.Render(commandList);
         }
 
         private static void ChildChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

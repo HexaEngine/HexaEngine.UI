@@ -230,6 +230,9 @@
                         // +1 to skip the space.
                         i = j;
 
+                        // The characters behind the space are measured again on the next line.
+                        characterMetrics.RemoveRange(j + 1, characterMetrics.Count - j - 1);
+
                         if (EmitLine(ref penX, ref penY, lineHeight, ref span, j))
                         {
                             return;
@@ -238,12 +241,17 @@
                         continue;
                     }
 
-                    if (EmitLine(ref penX, ref penY, lineHeight, ref span, i--))
+                    // A single character wider than the line stays, or it would never be placed.
+                    if (i > span.Start)
                     {
-                        return;
+                        characterMetrics.RemoveAt(characterMetrics.Count - 1);
+                        if (EmitLine(ref penX, ref penY, lineHeight, ref span, --i))
+                        {
+                            return;
+                        }
+                        previous = 0;
+                        continue;
                     }
-                    previous = 0;
-                    continue;
                 }
 
                 penX = nextPositionX;

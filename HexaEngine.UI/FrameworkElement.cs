@@ -199,7 +199,11 @@
                 return;
             }
 
+            // Without this the element draws at whatever position its parent left behind.
+            var before = commandList.Transform;
+            commandList.Transform = ContentOffset;
             OnRender(commandList);
+            commandList.Transform = before;
         }
 
         protected override sealed Vector2 MeasureCore(Vector2 availableSize)
@@ -215,6 +219,9 @@
             var horizontalAlign = HorizontalAlignment;
             var verticalAlign = VerticalAlignment;
             var marginSize = Margin.Size;
+
+            // The margin surrounds the element, so it is not part of the space for the element itself.
+            availableSize -= marginSize;
 
             if (!float.IsNaN(width))
             {
@@ -248,11 +255,7 @@
 
             availableSize = Vector2.Clamp(availableSize, new(minWidth, minHeight), new(maxWidth, maxHeight));
 
-            Vector2 actualAvailableSize = availableSize;
-
-            actualAvailableSize -= marginSize;
-
-            Vector2 desiredSize = MeasureOverride(actualAvailableSize);
+            Vector2 desiredSize = MeasureOverride(availableSize);
 
             if (horizontalAlign == HorizontalAlignment.Stretch)
             {
@@ -276,7 +279,8 @@
 
             desiredSize = Vector2.Clamp(desiredSize, new(minWidth, minHeight), new(maxWidth, maxHeight));
 
-            return desiredSize;
+            // Parents reserve this much, including the margin.
+            return desiredSize + marginSize;
         }
 
         protected virtual Vector2 MeasureOverride(Vector2 availableSize)
@@ -286,72 +290,37 @@
 
         protected override sealed void ArrangeCore(RectangleF finalRect)
         {
-            Vector2 origin = new(finalRect.Left, finalRect.Top);
-            Vector2 rectSize = finalRect.Size;
-
             // retrieve all props at once at the start to reduce overhead.
-            var desiredSize = DesiredSize;
             var horizontalAlign = HorizontalAlignment;
             var verticalAlign = VerticalAlignment;
             var margin = Margin;
 
+            Vector2 slotOrigin = new(finalRect.Left + margin.Left, finalRect.Top + margin.Top);
+            Vector2 slotSize = finalRect.Size - margin.Size;
+            Vector2 size = Vector2.Max(DesiredSize - margin.Size, Vector2.Zero);
+            Vector2 position = slotOrigin;
+
             switch (horizontalAlign)
             {
-                case HorizontalAlignment.Left:
-                    origin.X = finalRect.Left;
-                    break;
-
                 case HorizontalAlignment.Right:
-                    origin.X = finalRect.Right - desiredSize.X;
+                    position.X = slotOrigin.X + slotSize.X - size.X;
                     break;
 
                 case HorizontalAlignment.Center:
-                    origin.X = finalRect.Left + (rectSize.X - desiredSize.X) / 2;
+                    position.X = slotOrigin.X + (slotSize.X - size.X) / 2;
                     break;
             }
 
             switch (verticalAlign)
             {
-                case VerticalAlignment.Top:
-                    origin.Y = finalRect.Top;
-                    break;
-
                 case VerticalAlignment.Bottom:
-                    origin.Y = finalRect.Bottom - desiredSize.Y;
+                    position.Y = slotOrigin.Y + slotSize.Y - size.Y;
                     break;
 
                 case VerticalAlignment.Center:
-                    origin.Y += (rectSize.Y - desiredSize.Y) / 2;
+                    position.Y = slotOrigin.Y + (slotSize.Y - size.Y) / 2;
                     break;
             }
-
-            Vector2 position = Vector2.Zero;
-            Vector2 positionExtend = Vector2.Zero;
-
-            position.X += margin.Left;
-            position.Y += margin.Top;
-
-            // do not compensate size loss in stretch mode, this would cause overlap.
-            if (horizontalAlign != HorizontalAlignment.Stretch)
-            {
-                position.X -= margin.Right;
-                positionExtend.X += margin.Left;
-            }
-
-            positionExtend.X -= margin.Right;
-            positionExtend.Y -= margin.Bottom;
-
-            // do not compensate size loss in stretch mode, this would cause overlap.
-            if (verticalAlign != VerticalAlignment.Stretch)
-            {
-                positionExtend.Y += margin.Top;
-                position.Y -= margin.Bottom;
-            }
-
-            position += origin;
-            positionExtend += origin + desiredSize;
-
-            Vector2 size = positionExtend - position;
 
             Vector2 contentPosition = position;
 
@@ -360,7 +329,7 @@
 
             size = ArrangeOverwrite(size);
 
-            positionExtend = position + size;
+            Vector2 positionExtend = position + size;
 
             Vector2 contentPositionExtend = positionExtend;
             Vector2 contentSize = contentPositionExtend - contentPosition;

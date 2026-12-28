@@ -39,6 +39,7 @@ Built-in controls for common UI patterns:
 - Custom brush system for fills and strokes
 - Clipping and transformation support
 - Vector and sprite font rendering
+- Retained rendering: only the rectangles that changed are drawn again
 - Text layout with word wrapping, alignment, and flow control
 
 ### 📝 **Typography & Text**
@@ -49,10 +50,9 @@ Built-in controls for common UI patterns:
 - Glyph-level control and custom text formatting
 
 ### 🎬 **Animation System**
-- Timeline-based animations with storyboards
-- Animatable properties via `IAnimatable` interface
-- Animation scheduling and composition
-- Duration and easing support
+- Animate `float`, `Vector2`, `Thickness` and color dependency properties
+- Storyboards from C# or XAML, single animations with `BeginAnimation`
+- Duration, easing, repeat, auto-reverse, fill behavior and completion events
 
 ### 🔗 **Data Binding**
 - Dependency property system for reactive updates
@@ -86,21 +86,16 @@ Install-Package HexaEngine.UI
 
 ## Quick Start
 
-### Creating a Simple UI Window
+### Creating a UI Window in C#
 
 ```csharp
 using HexaEngine.UI;
 using HexaEngine.UI.Controls;
 
-// Create a UI window
-var window = new UIWindow();
-
-// Create a root layout
 var grid = new Grid();
-grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Auto) });
+grid.RowDefinitions.Add(new RowDefinition(new GridLength(1, GridUnitType.Star)));
+grid.RowDefinitions.Add(new RowDefinition(new GridLength(1, GridUnitType.Auto)));
 
-// Add a label
 var label = new Label
 {
     Content = "Hello, HexaEngine.UI!",
@@ -111,7 +106,6 @@ var label = new Label
 Grid.SetRow(label, 0);
 grid.Children.Add(label);
 
-// Add a button
 var button = new Button
 {
     Content = "Click Me",
@@ -119,67 +113,136 @@ var button = new Button
     Height = 40,
     HorizontalAlignment = HorizontalAlignment.Center
 };
-button.Click += (s, e) => Console.WriteLine("Button clicked!");
+button.Click += (s, e) => label.Content = "Clicked";
 Grid.SetRow(button, 1);
 grid.Children.Add(button);
 
-// Set the root element
-window.Content = grid;
+var window = new Window("Hello", 800, 600) { Content = grid };
+window.Show();
 ```
+
+A window is drawn by the host application, see [Hosting and Rendering](#hosting-and-rendering).
 
 ### Using XAML Markup
 
-```csharp
-using HexaEngine.UI.Markup;
-
-string xaml = @"
-<Grid xmlns='http://hexaengine.com/ui'>
-    <Grid.RowDefinitions>
-        <RowDefinition Height='*'/>
-        <RowDefinition Height='Auto'/>
-    </Grid.RowDefinitions>
-    
-    <Label Grid.Row='0' Content='Hello, World!' 
-           FontSize='24' 
-           HorizontalAlignment='Center' 
-           VerticalAlignment='Center'/>
-    
-    <Button Grid.Row='1' Content='Click Me' 
-            Width='120' Height='40' 
-            HorizontalAlignment='Center'/>
-</Grid>";
-
-var element = XamlReader.Parse(xaml);
+```xml
+<Window
+    xmlns="http://hexaengine.com/ui/v0/xaml"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:DataType="MyApp.ViewModel"
+    Title="Main" Width="800" Height="600">
+    <StackPanel Margin="8">
+        <Label Content="{Binding Name}" />
+        <TextBox Text="{Binding Name, Mode=TwoWay}" MinWidth="200" />
+        <Button Click="OnResetClick">Reset</Button>
+    </StackPanel>
+</Window>
 ```
 
-### Data Binding Example
+`HexaEngine.UI.XamlGenCli` turns the file into C# ahead of compilation, which keeps applications trim and AOT safe:
+
+```bash
+dotnet run --project HexaEngine.UI.XamlGenCli -- -rf refs.txt -f MyApp/Main.xaml -n MyApp -o MyApp/Main.g.cs
+```
+
+`refs.txt` lists the assemblies the project references. Event handlers such as `OnResetClick` go into the other half of the generated partial class.
+
+### Data Binding
+
+`x:DataType` names the type of the data context, so the generator can emit bindings without reflection. The source reports changes through `INotifyPropertyChanged`:
 
 ```csharp
-public class ViewModel : DependencyObject
+public class ViewModel : INotifyPropertyChanged
 {
-    public static readonly DependencyProperty MessageProperty = 
-        DependencyProperty.Register(
-            nameof(Message), 
-            typeof(string), 
-            typeof(ViewModel), 
-            new PropertyMetadata("Hello"));
+    private string name = "World";
 
-    public string Message
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string Name
     {
-        get => (string)GetValue(MessageProperty);
-        set => SetValue(MessageProperty, value);
+        get => name;
+        set
+        {
+            name = value;
+            PropertyChanged?.Invoke(this, new(nameof(Name)));
+        }
     }
 }
-
-// Bind a label to the view model
-var viewModel = new ViewModel();
-var label = new Label();
-label.SetBinding(Label.ContentProperty, new Binding(nameof(ViewModel.Message)) 
-{ 
-    Source = viewModel,
-    Mode = BindingMode.OneWay
-});
 ```
+
+```csharp
+var window = new Main { DataContext = new ViewModel() };
+```
+
+### Animation
+
+Single properties are animated from C#. Passing `null` removes the animation again:
+
+```csharp
+using HexaEngine.UI.Animation;
+
+var grow = new FloatAnimation
+{
+    From = 100,
+    To = 260,
+    Duration = Duration.FromSeconds(0.8),
+    AutoReverse = true,
+    EasingFunction = EasingFunction.Cubic,
+    EasingMode = EasingMode.InOut
+};
+grow.Completed += (s, e) => Console.WriteLine("Done");
+
+button.BeginAnimation(UIElement.WidthProperty, grow);
+```
+
+Storyboards can be declared in XAML and started when an element is loaded. This needs the code generator, and the property cannot be set on the root window:
+
+```xml
+<Window.Resources>
+    <Storyboard x:Key="Pulse">
+        <FloatAnimation TargetName="pulseButton" TargetProperty="Width" From="100" To="260"
+                        Duration="1.2s" AutoReverse="true" RepeatBehavior="Forever" />
+        <ColorAnimation TargetName="pulseButton" TargetProperty="Background" From="#FF3A7BD5" To="#FFD53A7B"
+                        Duration="2s" AutoReverse="true" RepeatBehavior="Forever" />
+    </Storyboard>
+</Window.Resources>
+
+<StackPanel LoadedStoryboard="{StaticResource Pulse}">
+    <Button Name="pulseButton" Width="100">Pulse</Button>
+</StackPanel>
+```
+
+Colors in XAML are written as `#AARRGGBB`, `#RRGGBB` or `#RGB`.
+
+## Hosting and Rendering
+
+The host drives animations once per frame and draws the window when it asks for it through `OnInvalidateVisual`. `UIRetainedRenderer` draws only what changed into a render target that keeps its content between frames:
+
+```csharp
+var renderer = new UIRenderer();
+var retained = new UIRetainedRenderer(renderer);
+bool invalidated = true;
+window.OnInvalidateVisual += (s, e) => invalidated = true;
+
+// Every frame:
+AnimationScheduler.Tick();
+if (invalidated)
+{
+    invalidated = false;
+    if (retained.Render(context, window, target.RTV!, width, height, transform))
+    {
+        // Copy the target to the back buffer and present.
+    }
+}
+```
+
+`transform` is the orthographic projection from window units to the target, [TestApp/TestWindow.cs](TestApp/TestWindow.cs) shows the full setup.
+
+- Call `retained.Invalidate()` after recreating the target.
+- Call `InvalidateVisual()` on an element when the texture of its image got a new frame or a brush it uses was changed directly.
+- Custom elements that draw outside their arranged size have to override `PaintBounds`.
+
+`UIRenderer.RenderDrawData` remains available to draw a whole `UICommandList` every frame.
 
 ## Architecture
 
@@ -191,6 +254,7 @@ label.SetBinding(Label.ContentProperty, new Binding(nameof(ViewModel.Message))
 - **`Visual`**: Low-level rendering primitive with transformation and clipping
 - **`UIRenderer`**: Manages rendering of UI trees to graphics device
 - **`UICommandList`**: Command buffer for batched rendering operations
+- **`UIRetainedRenderer`**: Redraws the changed areas of a window into a persistent render target
 
 ### Layout Pipeline
 
@@ -219,6 +283,7 @@ Shaders included:
 ## Performance Considerations
 
 - Command list batching reduces draw calls
+- Only changed areas are drawn again, so unchanged vector text costs nothing on the GPU
 - Layout invalidation is propagated efficiently through the visual tree
 - Text layout caching minimizes re-computation
 - Resource pooling for graphics objects

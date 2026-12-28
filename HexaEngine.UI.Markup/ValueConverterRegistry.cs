@@ -100,6 +100,7 @@ namespace HexaEngine.UI.XamlGen
                 "Hexa.NET.Mathematics.Color" => new ColorConverter(),
                 "HexaEngine.UI.Duration" => new TimeConverter("global::HexaEngine.UI.Duration.FromSeconds"),
                 "HexaEngine.UI.Animation.RepeatBehavior" => new RepeatBehaviorConverter(),
+                "HexaEngine.UI.CornerRadius" => new CornerRadiusConverter(),
                 _ => null,
             };
 

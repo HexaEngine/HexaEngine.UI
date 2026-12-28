@@ -202,12 +202,11 @@
 
             var before = commandList.Transform;
 
-            var padding = Padding;
             var border = BorderThickness;
             var bounds = new RectangleF(0, 0, ActualWidth, ActualHeight);
             var contentBounds = InnerContentBounds;
             var contentRectSize = contentBounds.Size - border.Size;
-            var contentPaddingSize = contentRectSize + padding.Size;
+            var contentPaddingSize = contentRectSize;
 
             if (border.Size != Vector2.Zero)
             {

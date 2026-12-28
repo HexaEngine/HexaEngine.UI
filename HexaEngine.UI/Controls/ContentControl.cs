@@ -111,7 +111,9 @@
         {
             if (content is UIElement element)
             {
-                element.Arrange(new(BaseOffset.Translation, size));
+                Thickness border = BorderThickness;
+                Vector2 origin = BaseOffset.Translation + new Vector2(border.Left, border.Top);
+                element.Arrange(new(origin, Vector2.Max(size - border.Size, Vector2.Zero)));
             }
 
             return size;

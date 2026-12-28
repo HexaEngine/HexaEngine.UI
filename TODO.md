@@ -50,8 +50,8 @@ Priority: **P1** broken or misleading now, **P2** missing core feature, **P3** p
 
 ## Found while fixing
 
-- [ ] Typing over a selection in `TextBox` does not remove the selected text (`OnTextInput` uses `Text` instead of the edited copy)
-- [ ] `WrapWord` leaves extra `characterMetrics` entries after wrapping back to a space, which shifts caret positions
+- [x] Typing over a selection in `TextBox` does not remove the selected text (`OnTextInput` uses `Text` instead of the edited copy)
+- [x] `WrapWord` leaves extra `characterMetrics` entries after wrapping back to a space, which shifts caret positions
 
 ## P2: Missing or stubbed features
 
