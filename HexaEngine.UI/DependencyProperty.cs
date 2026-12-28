@@ -167,6 +167,30 @@
             return dp;
         }
 
+        public static DependencyPropertyKey<TType> RegisterReadOnly<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TOwner, TType>(string name, PropertyMetadata metadata)
+        {
+            var property = Register<TOwner, TType>(name, true, metadata);
+            return new(property);
+        }
+
+        public static DependencyPropertyKey<TType> RegisterReadOnly<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TOwner, TType>(string name, PropertyMetadata metadata, ValidateValueCallback validateValueCallback)
+        {
+            var property = Register<TOwner, TType>(name, true, metadata, validateValueCallback);
+            return new(property);
+        }
+
+        public static DependencyPropertyKey<TType> RegisterAttachedReadOnly<TOwner, TType>(string name, PropertyMetadata metadata)
+        {
+            var property = RegisterAttached<TOwner, TType>(name, true, metadata);
+            return new(property);
+        }
+
+        public static DependencyPropertyKey<TType> RegisterAttachedReadOnly<TOwner, TType>(string name, PropertyMetadata metadata, ValidateValueCallback validateValueCallback)
+        {
+            var property = RegisterAttached<TOwner, TType>(name, true, metadata, validateValueCallback);
+            return new(property);
+        }
+
         internal static DependencyProperty? GetByName(Type attachedType, string attachedPropertyName)
         {
             for (var i = 0; i < properties.Count; i++)

@@ -24,6 +24,8 @@ namespace HexaEngine.UI
 
         internal AnimationClock StartAnimation(DependencyProperty dp, AnimationTimeline animation)
         {
+            if (dp.ReadOnly) ThrowReadOnly(dp);
+
             if (dp.GetMetadata(this) == null)
             {
                 throw new ArgumentException($"'{dp.Name}' is not registered with type '{DependencyObjectType}'");

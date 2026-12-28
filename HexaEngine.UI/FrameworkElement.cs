@@ -11,20 +11,24 @@
     {
         private ResourceDictionary? resources;
 
-        public static readonly DependencyProperty<float> ActualWidthProperty = DependencyProperty.Register<FrameworkElement, float>(nameof(ActualWidth), false, new FrameworkMetadata(0f));
+        private static readonly DependencyPropertyKey<float> ActualWidthKey = DependencyProperty.RegisterReadOnly<FrameworkElement, float>(nameof(ActualWidth), new FrameworkMetadata(0f));
 
-        public static readonly DependencyProperty<float> ActualHeightProperty = DependencyProperty.Register<FrameworkElement, float>(nameof(ActualHeight), false, new FrameworkMetadata(0f));
+        public static readonly DependencyProperty<float> ActualWidthProperty = ActualWidthKey.Property;
+
+        private static readonly DependencyPropertyKey<float> ActualHeightKey = DependencyProperty.RegisterReadOnly<FrameworkElement, float>(nameof(ActualHeight), new FrameworkMetadata(0f));
+
+        public static readonly DependencyProperty<float> ActualHeightProperty = ActualHeightKey.Property;
 
         public float ActualWidth
         {
             get => GetValue(ActualWidthProperty);
-            private set => SetValue(ActualWidthProperty, value);
+            private set => SetValue(ActualWidthKey, value);
         }
 
         public float ActualHeight
         {
             get => GetValue(ActualHeightProperty);
-            private set => SetValue(ActualHeightProperty, value);
+            private set => SetValue(ActualHeightKey, value);
         }
 
         public static readonly DependencyProperty<object> DataContextProperty = DependencyProperty.Register<FrameworkElement, object>(nameof(DataContext), false, new FrameworkMetadata(null, OnDataContextChanged));

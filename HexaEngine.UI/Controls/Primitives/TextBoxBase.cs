@@ -45,7 +45,9 @@
 
         public bool IsReadOnly { get => GetValue(IsReadOnlyProperty); set => SetValue(IsReadOnlyProperty, value); }
 
-        public static readonly DependencyProperty<bool> IsSelectionActiveProperty = DependencyProperty.Register<TextBoxBase, bool>(nameof(IsSelectionActive), false, new PropertyMetadata(false));
+        private static readonly DependencyPropertyKey<bool> IsSelectionActiveKey = DependencyProperty.RegisterReadOnly<TextBoxBase, bool>(nameof(IsSelectionActive), new PropertyMetadata(false));
+
+        public static readonly DependencyProperty<bool> IsSelectionActiveProperty = IsSelectionActiveKey.Property;
 
         public bool IsSelectionActive { get => GetValue(IsSelectionActiveProperty); }
 

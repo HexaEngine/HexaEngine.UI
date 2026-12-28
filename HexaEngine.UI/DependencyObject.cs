@@ -91,6 +91,8 @@
 
         public void SetValue(DependencyProperty dp, object? value)
         {
+            if (dp.ReadOnly) ThrowReadOnly(dp);
+
             styledProperties?.Remove(dp);
             PropertyMetadata metadata = dp.GetMetadata(this) ?? throw new ArgumentException($"'{dp.Name}' is not registered with type '{DependencyObjectType}'");
 
@@ -125,6 +127,23 @@
         }
 
         public void SetValue<TType>(DependencyProperty<TType> dp, TType? value)
+        {
+            if (dp.ReadOnly) ThrowReadOnly(dp);
+
+            SetValueCore(dp, value);
+        }
+
+        public void SetValue<TType>(DependencyPropertyKey<TType> key, TType? value)
+        {
+            SetValueCore(key.Property, value);
+        }
+
+        private static void ThrowReadOnly(DependencyProperty dp)
+        {
+            throw new InvalidOperationException($"'{dp.Name}' is read-only and can only be changed with its DependencyPropertyKey");
+        }
+
+        private void SetValueCore<TType>(DependencyProperty<TType> dp, TType? value)
         {
             styledProperties?.Remove(dp);
             PropertyMetadata metadata = dp.GetMetadata(this) ?? throw new ArgumentException($"'{dp.Name}' is not registered with type '{DependencyObjectType}'");
@@ -254,6 +273,18 @@
         }
 
         public void ClearValue(DependencyProperty dp)
+        {
+            if (dp.ReadOnly) ThrowReadOnly(dp);
+
+            ClearValueCore(dp);
+        }
+
+        public void ClearValue<TType>(DependencyPropertyKey<TType> key)
+        {
+            ClearValueCore(key.Property);
+        }
+
+        private void ClearValueCore(DependencyProperty dp)
         {
             styledProperties?.Remove(dp);
             PropertyMetadata metadata = dp.GetMetadata(this) ?? throw new ArgumentException($"'{dp.Name}' is not registered with type '{DependencyObjectType}'");

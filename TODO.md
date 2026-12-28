@@ -1,6 +1,6 @@
 # HexaEngine.UI TODO
 
-Compiled 2026-12-27 from reading the source, including the uncommitted changes. The library builds with 0 errors. The bugs were found by reading the code. Fixes to text, input, rendering and the runtime `XamlReader` have not been run.
+Compiled 2026-12-27, last checked against the source 2026-12-28. The library builds with 0 errors. The bugs were found and the open items checked by reading the code. Fixes to text, input, rendering and the runtime `XamlReader` have not been run.
 
 Priority: **P1** broken or misleading now, **P2** missing core feature, **P3** polish.
 
@@ -11,7 +11,7 @@ Priority: **P1** broken or misleading now, **P2** missing core feature, **P3** p
 - [x] `Timeline` value-type properties have a `null` default, so reading one before it is set should throw (`Animation/Timeline.cs`)
 - [x] Generic `SetValue<T>` ignores `AffectsRender`; the untyped overload handles it (`DependencyObject.cs`)
 - [x] Change callbacks run before the new value is stored, and also run when the value did not change
-- [ ] `ReadOnly` is never enforced (no property registers as read-only today; enforcing it needs a key for owners to set values)
+- [x] `ReadOnly` is never enforced (no property registers as read-only today; enforcing it needs a key for owners to set values)
 - [x] Metadata overrides for derived types are never picked, because the first assignable owner wins (`DependencyProperty.GetMetadata`)
 - [x] Styles bypass CLR setter side effects, so a styled `FontFamilyName`, `FontSize` etc. may not reach an existing `TextFormat` (`Controls/Control.cs`)
 - [x] `Window.Title` and `Window.BackgroundColor` are plain properties that bypass their dependency properties
@@ -56,9 +56,10 @@ Priority: **P1** broken or misleading now, **P2** missing core feature, **P3** p
 ## P2: Missing or stubbed features
 
 ### Data binding
-- [ ] Binding engine: there is no `SetBinding`; `Binding`, `BindingMode`, `UpdateSourceTrigger` and `IValueConverter` are declarations only
-- [ ] `DataContext` inheritance
-- [ ] `{Binding}` in the code generator (only `StaticResource` is supported)
+- [x] Binding engine (`BindingOperations.Bind`)
+- [x] `DataContext` inheritance
+- [x] `{Binding}` in the code generator
+- [ ] `UpdateSourceTrigger` and `IValueConverter` are declarations only
 
 ### Animation
 - [x] `Storyboard.Update` throws `NotImplementedException`
@@ -66,9 +67,10 @@ Priority: **P1** broken or misleading now, **P2** missing core feature, **P3** p
 - [x] Define `IAnimatable`; add concrete animations and easing
 
 ### Controls
-- [ ] `ScrollViewer`: placeholder scrollbar only. Needs content offset, extent and viewport values, thumb dragging, redraw on wheel, `ScrollChanged`
+- [x] `ScrollViewer`: vertical offset, extent and viewport values, thumb dragging, redraw on wheel, touch panning
+- [ ] `ScrollViewer`: no horizontal scrolling, and `ScrollChanged` is never raised
 - [ ] `ScrollBar` is empty; `RangeBase` has no range coercion
-- [ ] `Border`: border drawing is commented out and `CornerRadius` is unused
+- [x] `Border`: border drawing and `CornerRadius`
 - [ ] `TextBox`: `TextChanged` and `SelectionChanged` are never raised
 - [ ] `TextBox`: Home/End, Shift selection, word navigation, caret blink, hide caret when unfocused, scrolling
 - [ ] `TextBoxBase` properties with no behavior: `AutoWordSelection`, `IsCaretVisible`, `IsInactiveSelectionHighlightEnabled`, `SelectionTextBrush`, scrollbar visibility
@@ -80,8 +82,8 @@ Priority: **P1** broken or misleading now, **P2** missing core feature, **P3** p
 - [ ] `SetterGen.GenerateCode` is empty
 
 ### Input
-- [ ] Touch events are declared but `Window` never raises them
-- [ ] Mouse capture API (`Captured` is never set), so drags break outside the element
+- [x] Touch events are declared but `Window` never raises them
+- [x] Mouse capture API (`Captured` is never set), so drags break outside the element
 - [ ] Tab focus navigation
 - [ ] IME composition (`TextCompositionManager` is unused)
 
@@ -92,9 +94,9 @@ Priority: **P1** broken or misleading now, **P2** missing core feature, **P3** p
 
 ## P3: Project hygiene
 
-- [ ] Commit or discard the working changes (`nointerpolation` in the vector shaders, asset item removed from the csproj, rebuilt `.assets`)
+- [x] Commit or discard the working changes (`nointerpolation` in the vector shaders, asset item removed from the csproj, rebuilt `.assets`)
 - [ ] Packaging: `build/HexaEngine.UI.targets` blocks the generated `HexaEngine.UI.Assets.g.targets` (NU5118 warnings); keep only one
-- [ ] Defer layout: each invalidation currently runs measure and arrange immediately (`Window.InvalidateMeasure`)
+- [ ] Defer layout: outside animation updates, each invalidation runs measure and arrange immediately (`Window.InvalidateMeasure`)
 - [ ] Add a test project (property system, layout, text layout, code generator)
 - [ ] Add CI
 - [ ] Code generator logs a successful namespace registration at Error level
@@ -103,6 +105,6 @@ Priority: **P1** broken or misleading now, **P2** missing core feature, **P3** p
 
 ## P3: README corrections
 
-- [ ] Data binding and animation are listed as features but are not implemented
-- [ ] Examples use `UIWindow` (the class is `Window`), `SetBinding` (does not exist) and a static `XamlReader.Parse(xaml)` (it is an instance method that takes a file path)
-- [ ] Example namespace `http://hexaengine.com/ui` differs from the one the generator accepts, `http://hexaengine.com/ui/v0/xaml`
+- [x] Data binding and animation are listed as features but are not implemented
+- [x] Examples use `UIWindow` (the class is `Window`), `SetBinding` (does not exist) and a static `XamlReader.Parse(xaml)` (it is an instance method that takes a file path)
+- [x] Example namespace `http://hexaengine.com/ui` differs from the one the generator accepts, `http://hexaengine.com/ui/v0/xaml`
