@@ -113,6 +113,12 @@
             _ => false,
         };
 
+        // The area inside the border, which holds the content and the scroll bar.
+        private static Vector2 InnerSize(Vector2 size, Thickness border)
+        {
+            return Vector2.Max(size - border.Size, Vector2.Zero);
+        }
+
         protected override Vector2 MeasureOverride(Vector2 availableSize)
         {
             if (Content is not UIElement element || VerticalScrollBarVisibility == ScrollBarVisibility.Disabled)
@@ -146,7 +152,10 @@
                 return base.ArrangeOverwrite(size);
             }
 
-            var viewport = size.Y;
+            Thickness border = BorderThickness;
+            Vector2 inner = InnerSize(size, border);
+
+            var viewport = inner.Y;
             float extent = VerticalScrollBarVisibility == ScrollBarVisibility.Disabled ? viewport : element.DesiredSize.Y;
             var scrollable = MathF.Max(extent - viewport, 0);
             var offset = Math.Clamp(VerticalOffset, 0, scrollable);
@@ -172,13 +181,14 @@
             }
 
 
-            var width = size.X;
+            var width = inner.X;
             if (IsScrollBarShown)
             {
                 width = MathF.Max(width - ScrollBarWidth, 0);
             }
 
-            element.Arrange(new(BaseOffset.Translation - new Vector2(0, offset), new Vector2(width, MathF.Max(extent, viewport))));
+            Vector2 origin = BaseOffset.Translation + new Vector2(border.Left, border.Top - offset);
+            element.Arrange(new(origin, new Vector2(width, MathF.Max(extent, viewport))));
 
             return size;
         }
@@ -205,15 +215,17 @@
                 return false;
             }
 
-            var position = point - BaseOffset.Translation;
+            Thickness border = BorderThickness;
+            var position = point - BaseOffset.Translation - new Vector2(border.Left, border.Top);
+            float right = InnerSize(new(ActualWidth, ActualHeight), border).X;
             GetThumb(out var thumbY, out var thumbHeight);
-            return position.X >= ActualWidth - ScrollBarWidth && position.Y >= thumbY && position.Y <= thumbY + thumbHeight;
+            return position.X >= right - ScrollBarWidth && position.X <= right && position.Y >= thumbY && position.Y <= thumbY + thumbHeight;
         }
 
         private void DragThumb(float delta)
         {
             GetThumb(out _, out var thumbHeight);
-            var travel = ActualHeight - thumbHeight;
+            var travel = InnerSize(new(ActualWidth, ActualHeight), BorderThickness).Y - thumbHeight;
             if (travel > 0)
             {
                 ScrollTo(VerticalOffset + delta * ScrollableHeight / travel);
@@ -356,7 +368,7 @@
 
         private void GetThumb(out float thumbY, out float thumbHeight)
         {
-            var trackHeight = ActualHeight;
+            var trackHeight = InnerSize(new(ActualWidth, ActualHeight), BorderThickness).Y;
             var scrollable = ScrollableHeight;
 
             thumbHeight = trackHeight;
@@ -373,7 +385,14 @@
 
         protected override void OnRender(UICommandList commandList)
         {
+            Thickness border = BorderThickness;
+            Vector2 inner = InnerSize(new(ActualWidth, ActualHeight), border);
+
+            // Scrolled content must not paint over the border.
+            Vector2 origin = BaseOffset.Translation + new Vector2(border.Left, border.Top);
+            commandList.PushClipRect(new ClipRectangle(origin, inner));
             base.OnRender(commandList);
+            commandList.PopClipRect();
 
             if (!IsScrollBarShown)
             {
@@ -381,8 +400,8 @@
             }
 
             GetThumb(out var thumbY, out var thumbHeight);
-            var trackHeight = ActualHeight;
-            float x = ActualWidth - ScrollBarWidth;
+            var trackHeight = inner.Y;
+            float x = inner.X - ScrollBarWidth;
 
             commandList.FillRect(new Vector2(x, 0), new Vector2(x + ScrollBarWidth, trackHeight), Brushes.LightGray);
             commandList.FillRect(new Vector2(x, thumbY), new Vector2(x + ScrollBarWidth, thumbY + thumbHeight), Brushes.DarkGray);
